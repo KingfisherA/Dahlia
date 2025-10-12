@@ -1,6 +1,7 @@
 #include <stdexcept>
 
 #include "Dahlia/Platform/GPUContext.h"
+#include "Dahlia/Platform/Metal/MetalContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLContext.h"
 
 #include <GLFW/glfw3.h>
@@ -29,6 +30,12 @@ namespace DH
             case GraphicsAPI::OpenGL:
             {
                 sCurrentContext = reinterpret_cast<GPUContext*>(new OpenGLContext(major, minor));
+                return sCurrentContext;
+            }
+
+            case GraphicsAPI::Metal:
+            {
+                sCurrentContext = reinterpret_cast<GPUContext*>(new MetalGPUContext());
                 return sCurrentContext;
             }
         }

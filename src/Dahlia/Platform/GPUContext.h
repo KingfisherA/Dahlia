@@ -7,7 +7,7 @@
 
 namespace DH
 {
-    DH_API enum class GraphicsAPI { OpenGL = 0 };
+    DH_API enum class GraphicsAPI { OpenGL = 0, Metal = 2 };
 
     class DH_API GPUContext
     {
@@ -30,6 +30,8 @@ namespace DH
 
         virtual GraphicsAPI GetContextAPI() const = 0;
         virtual void Reset() = 0;
+
+        virtual void* GetDevice() = 0;
 
         virtual void Clear(const glm::vec4& clearColour) = 0;
 

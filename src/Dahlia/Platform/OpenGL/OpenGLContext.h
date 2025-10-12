@@ -22,6 +22,7 @@ namespace DH
         void InitOpenGLFunctionBindings();
 
         virtual GraphicsAPI GetContextAPI() const override { return GraphicsAPI::OpenGL; }
+        virtual void* GetDevice() override { return nullptr; }
 
         uint32_t GetMajorVersion() const { return mMajorVersion; }
         uint32_t GetMinorVersion() const { return mMinorVersion; }

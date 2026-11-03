@@ -36,6 +36,43 @@
   "${DH_SRC_DIR}/Dahlia/Utilities/IO.cpp"
 )
 
+# Optional graphics backends. OpenGL 4.1 is always built.
+option(DH_ENABLE_METAL "Build the Metal backend (Apple only)" ${APPLE})
+set(DH_METAL_CPP_DIR "/opt/metal-cpp_macOS26_iOS26-beta" CACHE PATH "metal-cpp headers")
+
+if(DH_ENABLE_METAL)
+  if(NOT APPLE)
+    message(FATAL_ERROR "The Metal backend can only be built on Apple platforms")
+  endif()
+  set(DH_METAL_SOURCES
+    "${DH_SRC_DIR}/Dahlia/GUI/ImGuiBuildMetal.mm"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalBuffer.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalCommandList.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalContext.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalDisplay.mm"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalFramebuffer.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalGraphicsPipeline.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalImGuiRenderer.mm"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalImpl.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalShaderModule.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalTexture.cpp"
+  )
+  target_sources("Dahlia" PRIVATE ${DH_METAL_SOURCES})
+  set_source_files_properties("${DH_SRC_DIR}/Dahlia/GUI/ImGuiBuildMetal.mm"
+                              "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalImGuiRenderer.mm"
+                              PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_include_directories("Dahlia" PRIVATE ${DH_METAL_CPP_DIR})
+  target_compile_definitions("Dahlia" PRIVATE DH_METAL_ENABLED)
+  target_link_libraries("Dahlia" PRIVATE
+    spirv-cross-msl
+    $<LINK_LIBRARY:FRAMEWORK,Foundation>
+    $<LINK_LIBRARY:FRAMEWORK,QuartzCore>
+    $<LINK_LIBRARY:FRAMEWORK,Metal>
+    $<LINK_LIBRARY:FRAMEWORK,Cocoa>
+  )
+  message(STATUS "Dahlia: Metal backend enabled")
+endif()
+
 add_dependencies("Dahlia"
     "ImGui"
     "DahliaTools"

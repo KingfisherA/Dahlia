@@ -3,6 +3,9 @@
 #include "Dahlia/Graphics/Framebuffer.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLFramebuffer.h"
+#ifdef DH_METAL_ENABLED
+#include "Dahlia/Platform/Metal/MetalFramebuffer.h"
+#endif
 
 namespace DH
 {
@@ -28,6 +31,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLFramebuffer>(spec);
+#ifdef DH_METAL_ENABLED
+            case GraphicsAPI::Metal:
+                return make<MetalFramebuffer>(spec);
+#endif
             default:
                 throw std::runtime_error("Framebuffer is not implemented for this graphics API yet");
         }

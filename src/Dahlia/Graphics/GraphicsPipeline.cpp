@@ -8,6 +8,9 @@
 #include "Dahlia/Graphics/GraphicsPipeline.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLGraphicsPipeline.h"
+#ifdef DH_METAL_ENABLED
+#include "Dahlia/Platform/Metal/MetalGraphicsPipeline.h"
+#endif
 
 namespace DH
 {
@@ -71,6 +74,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLGraphicsPipeline>(desc);
+#ifdef DH_METAL_ENABLED
+            case GraphicsAPI::Metal:
+                return make<MetalGraphicsPipeline>(desc);
+#endif
             default:
                 throw std::runtime_error(
                   "GraphicsPipeline is not implemented for this graphics API yet");

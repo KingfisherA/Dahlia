@@ -4,6 +4,9 @@
 
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLContext.h"
+#ifdef DH_METAL_ENABLED
+#include "Dahlia/Platform/Metal/MetalContext.h"
+#endif
 
 namespace DH
 {
@@ -27,6 +30,11 @@ namespace DH
             case GraphicsAPI::OpenGL:
                 sCurrentContext = new OpenGLContext(major, minor);
                 return sCurrentContext;
+#ifdef DH_METAL_ENABLED
+            case GraphicsAPI::Metal:
+                sCurrentContext = new MetalGPUContext();
+                return sCurrentContext;
+#endif
             default:
                 throw std::runtime_error(
                   "The requested graphics API is not available in this build of Dahlia");

@@ -2,6 +2,9 @@
 
 #include "Dahlia/GUI/Display.h"
 #include "Dahlia/Platform/OpenGL/OpenGLDisplay.h"
+#ifdef DH_METAL_ENABLED
+#include "Dahlia/Platform/Metal/MetalDisplay.h"
+#endif
 
 namespace DH
 {
@@ -11,6 +14,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return new OpenGLDisplay(ctx, properties);
+#ifdef DH_METAL_ENABLED
+            case GraphicsAPI::Metal:
+                return new MetalDisplay(ctx, properties);
+#endif
             default:
                 throw std::runtime_error("No display implementation for this graphics API");
         }

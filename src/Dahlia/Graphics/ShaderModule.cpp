@@ -5,6 +5,9 @@
 #include "Dahlia/Graphics/ShaderModule.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLShaderModule.h"
+#ifdef DH_METAL_ENABLED
+#include "Dahlia/Platform/Metal/MetalShaderModule.h"
+#endif
 
 namespace DH
 {
@@ -14,6 +17,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLShaderModule>(stage, spirv);
+#ifdef DH_METAL_ENABLED
+            case GraphicsAPI::Metal:
+                return make<MetalShaderModule>(stage, spirv);
+#endif
             default:
                 throw std::runtime_error("ShaderModule is not implemented for this graphics API yet");
         }

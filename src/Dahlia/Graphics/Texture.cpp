@@ -4,6 +4,9 @@
 #include "Dahlia/Graphics/stb/stb_image.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLTexture.h"
+#ifdef DH_METAL_ENABLED
+#include "Dahlia/Platform/Metal/MetalTexture.h"
+#endif
 
 namespace DH
 {
@@ -67,6 +70,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLTexture2D>(dimensions, data, format);
+#ifdef DH_METAL_ENABLED
+            case GraphicsAPI::Metal:
+                return make<MetalTexture2D>(dimensions, data, format);
+#endif
             default:
                 throw std::runtime_error("Texture2D is not implemented for this graphics API yet");
         }
@@ -82,6 +89,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLSampler>(desc);
+#ifdef DH_METAL_ENABLED
+            case GraphicsAPI::Metal:
+                return make<MetalSampler>(desc);
+#endif
             default:
                 throw std::runtime_error("Sampler is not implemented for this graphics API yet");
         }

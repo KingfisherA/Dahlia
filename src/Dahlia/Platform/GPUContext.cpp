@@ -1,13 +1,10 @@
 #include <stdexcept>
 
-#include "Dahlia/Platform/GPUContext.h"
-#include "Dahlia/Platform/Metal/MetalContext.h"
-#include "Dahlia/Platform/OpenGL/OpenGLContext.h"
-
 #include <GLFW/glfw3.h>
 
-//
-//
+#include "Dahlia/Platform/GPUContext.h"
+#include "Dahlia/Platform/OpenGL/OpenGLContext.h"
+
 namespace DH
 {
     GPUContext* GPUContext::sCurrentContext = nullptr;
@@ -18,6 +15,8 @@ namespace DH
             throw std::runtime_error("Failed to initialize GLFW");
     }
 
+    // All backends follow OpenGL's conventions: clip space depth in [-1, 1], NDC y pointing up and
+    // counter-clockwise front faces. Vulkan and Metal adapt to them internally.
     GPUContext* GPUContext::Create(const GraphicsAPI api, uint32_t major, uint32_t minor)
     {
         if (sCurrentContext != nullptr)
@@ -25,19 +24,12 @@ namespace DH
 
         switch (api)
         {
-
-            default:
             case GraphicsAPI::OpenGL:
-            {
-                sCurrentContext = reinterpret_cast<GPUContext*>(new OpenGLContext(major, minor));
+                sCurrentContext = new OpenGLContext(major, minor);
                 return sCurrentContext;
-            }
-
-            case GraphicsAPI::Metal:
-            {
-                sCurrentContext = reinterpret_cast<GPUContext*>(new MetalGPUContext());
-                return sCurrentContext;
-            }
+            default:
+                throw std::runtime_error(
+                  "The requested graphics API is not available in this build of Dahlia");
         }
     }
 }

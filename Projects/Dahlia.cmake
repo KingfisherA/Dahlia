@@ -1,14 +1,17 @@
 ﻿add_library("Dahlia" SHARED
-  "${DH_SRC_DIR}/Dahlia/3D/Buffers.cpp"
-  "${DH_SRC_DIR}/Dahlia/3D/Framebuffer.cpp"
-  "${DH_SRC_DIR}/Dahlia/3D/ShaderProgram.cpp"
-  "${DH_SRC_DIR}/Dahlia/3D/Texture.cpp"
-  "${DH_SRC_DIR}/Dahlia/3D/VertexArray.cpp"
-  "${DH_SRC_DIR}/Dahlia/3D/stb/stb_image.cpp"
+  "${DH_SRC_DIR}/Dahlia/Graphics/BindGroup.cpp"
+  "${DH_SRC_DIR}/Dahlia/Graphics/Buffer.cpp"
+  "${DH_SRC_DIR}/Dahlia/Graphics/Framebuffer.cpp"
+  "${DH_SRC_DIR}/Dahlia/Graphics/GraphicsPipeline.cpp"
+  "${DH_SRC_DIR}/Dahlia/Graphics/GPUMesh.cpp"
+  "${DH_SRC_DIR}/Dahlia/Graphics/ShaderModule.cpp"
+  "${DH_SRC_DIR}/Dahlia/Graphics/Texture.cpp"
+  "${DH_SRC_DIR}/Dahlia/Graphics/stb/stb_image.cpp"
   "${DH_SRC_DIR}/Dahlia/Application/GraphicsApp.cpp"
   "${DH_SRC_DIR}/Dahlia/GUI/Display.cpp"
   "${DH_SRC_DIR}/Dahlia/GUI/ImGuiBuild.cpp"
   "${DH_SRC_DIR}/Dahlia/GUI/ImGuiLayer.cpp"
+  "${DH_SRC_DIR}/Dahlia/GUI/ImGuiRenderer.cpp"
   "${DH_SRC_DIR}/Dahlia/GUI/Text.cpp"
   "${DH_SRC_DIR}/Dahlia/Layers/Layer.cpp"
   "${DH_SRC_DIR}/Dahlia/Layers/LayerStack.cpp"
@@ -16,23 +19,16 @@
   "${DH_SRC_DIR}/Dahlia/Maths/Maths.cpp"
   "${DH_SRC_DIR}/Dahlia/Platform/GLFW/GLFWDisplayBase.cpp"
   "${DH_SRC_DIR}/Dahlia/Platform/GPUContext.cpp"
-  "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLBuffers.cpp"
+  "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLBuffer.cpp"
+  "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLCommandList.cpp"
   "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLContext.cpp"
   "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLDisplay.cpp"
   "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLFramebuffer.cpp"
-  "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLShaderProgram.cpp"
+  "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLGraphicsPipeline.cpp"
+  "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLShaderModule.cpp"
   "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLTexture.cpp"
-  "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLVertexArray.cpp"
+  "${DH_SRC_DIR}/Dahlia/Platform/OpenGL/OpenGLImGuiRenderer.cpp"
   "${DH_SRC_DIR}/Dahlia/Platform/Windows/Console.cpp"
-  #
-   "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalImpl.cpp"
-  "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalContext.h"
-  "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalContext.cpp"
-  "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalDisplay.h"
-  "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalDisplay.mm"
-  "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalBuffer.h"
-  "${DH_SRC_DIR}/Dahlia/Platform/Metal/MetalBuffer.cpp"
-  #
   "${DH_SRC_DIR}/Dahlia/Resources/FontsRes.cpp"
   "${DH_SRC_DIR}/Dahlia/Resources/ShaderSources.cpp"
   "${DH_SRC_DIR}/Dahlia/Scene/Camera2D.cpp"
@@ -48,7 +44,7 @@ add_dependencies("Dahlia"
 
 target_include_directories("Dahlia" PRIVATE
   ${DH_SRC_DIR}
-  "/opt/metal-cpp_macOS26_iOS26-beta"
+  ${DH_SHADER_OUT_DIR}
   ${IMGUI_DIR}
   ${DH_LIB_DIR}
   ${Boost_INCLUDE_DIRS}
@@ -70,12 +66,9 @@ target_link_libraries("Dahlia" PRIVATE
   OpenGL::GL
   $<IF:$<TARGET_EXISTS:GLEW::glew_s>,GLEW::glew_s,GLEW::GLEW>
   Freetype::Freetype
-  #
-  $<LINK_LIBRARY:FRAMEWORK,OpenGL>
-  $<LINK_LIBRARY:FRAMEWORK,Foundation>
-  $<LINK_LIBRARY:FRAMEWORK,QuartzCore>
-  $<LINK_LIBRARY:FRAMEWORK,Metal>
-  #
+  spirv-cross-glsl
+  spirv-cross-core
+  $<$<PLATFORM_ID:Darwin>:$<LINK_LIBRARY:FRAMEWORK,OpenGL>>
   DahliaTools
 )
 

@@ -43,6 +43,7 @@
 add_dependencies("Dahlia"
     "ImGui"
     "DahliaTools"
+    "DahliaShaders"
 )
 
 target_include_directories("Dahlia" PRIVATE

@@ -48,7 +48,8 @@ if(NOT ${Freetype_FOUND})
     message(NOTICE "Found Freetype with Find.cmake")
 endif()
 
-include(Projects/DahliaTools.cmake)  
+include(Projects/DahliaTools.cmake)
+include(Projects/DahliaShaders.cmake)
 include(Projects/Dahlia.cmake)
 include(Projects/DahliaInfo.cmake)
 

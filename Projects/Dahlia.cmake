@@ -37,8 +37,33 @@
 )
 
 # Optional graphics backends. OpenGL 4.1 is always built.
+find_package(Vulkan QUIET)
+option(DH_ENABLE_VULKAN "Build the Vulkan backend (needs Vulkan 1.3)" ${Vulkan_FOUND})
 option(DH_ENABLE_METAL "Build the Metal backend (Apple only)" ${APPLE})
 set(DH_METAL_CPP_DIR "/opt/metal-cpp_macOS26_iOS26-beta" CACHE PATH "metal-cpp headers")
+
+if(DH_ENABLE_VULKAN)
+  if(NOT Vulkan_FOUND)
+    message(FATAL_ERROR "DH_ENABLE_VULKAN is ON but no Vulkan SDK/loader was found")
+  endif()
+  target_sources("Dahlia" PRIVATE
+    "${DH_SRC_DIR}/Dahlia/GUI/ImGuiBuildVulkan.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanBindGroup.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanBuffer.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanCommandList.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanContext.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanDisplay.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanFramebuffer.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanGraphicsPipeline.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanImGuiRenderer.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanShaderModule.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanSwapChain.cpp"
+    "${DH_SRC_DIR}/Dahlia/Platform/Vulkan/VulkanTexture.cpp"
+  )
+  target_compile_definitions("Dahlia" PRIVATE DH_VULKAN_ENABLED)
+  target_link_libraries("Dahlia" PRIVATE Vulkan::Vulkan)
+  message(STATUS "Dahlia: Vulkan backend enabled")
+endif()
 
 if(DH_ENABLE_METAL)
   if(NOT APPLE)

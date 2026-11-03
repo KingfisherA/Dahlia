@@ -4,6 +4,9 @@
 #include "Dahlia/Graphics/stb/stb_image.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLTexture.h"
+#ifdef DH_VULKAN_ENABLED
+#include "Dahlia/Platform/Vulkan/VulkanTexture.h"
+#endif
 #ifdef DH_METAL_ENABLED
 #include "Dahlia/Platform/Metal/MetalTexture.h"
 #endif
@@ -70,6 +73,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLTexture2D>(dimensions, data, format);
+#ifdef DH_VULKAN_ENABLED
+            case GraphicsAPI::Vulkan:
+                return make<VulkanTexture2D>(dimensions, data, format);
+#endif
 #ifdef DH_METAL_ENABLED
             case GraphicsAPI::Metal:
                 return make<MetalTexture2D>(dimensions, data, format);
@@ -89,6 +96,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLSampler>(desc);
+#ifdef DH_VULKAN_ENABLED
+            case GraphicsAPI::Vulkan:
+                return make<VulkanSampler>(desc);
+#endif
 #ifdef DH_METAL_ENABLED
             case GraphicsAPI::Metal:
                 return make<MetalSampler>(desc);

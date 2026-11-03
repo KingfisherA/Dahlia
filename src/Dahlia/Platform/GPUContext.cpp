@@ -4,6 +4,9 @@
 
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLContext.h"
+#ifdef DH_VULKAN_ENABLED
+#include "Dahlia/Platform/Vulkan/VulkanContext.h"
+#endif
 #ifdef DH_METAL_ENABLED
 #include "Dahlia/Platform/Metal/MetalContext.h"
 #endif
@@ -30,6 +33,12 @@ namespace DH
             case GraphicsAPI::OpenGL:
                 sCurrentContext = new OpenGLContext(major, minor);
                 return sCurrentContext;
+#ifdef DH_VULKAN_ENABLED
+            case GraphicsAPI::Vulkan:
+                VulkanGPUContext::PrepareGLFW(); // Must precede glfwInit in GPUContext()
+                sCurrentContext = new VulkanGPUContext(major, minor);
+                return sCurrentContext;
+#endif
 #ifdef DH_METAL_ENABLED
             case GraphicsAPI::Metal:
                 sCurrentContext = new MetalGPUContext();

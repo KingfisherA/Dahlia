@@ -5,6 +5,9 @@
 #include "Dahlia/Graphics/ShaderModule.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLShaderModule.h"
+#ifdef DH_VULKAN_ENABLED
+#include "Dahlia/Platform/Vulkan/VulkanShaderModule.h"
+#endif
 #ifdef DH_METAL_ENABLED
 #include "Dahlia/Platform/Metal/MetalShaderModule.h"
 #endif
@@ -17,6 +20,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLShaderModule>(stage, spirv);
+#ifdef DH_VULKAN_ENABLED
+            case GraphicsAPI::Vulkan:
+                return make<VulkanShaderModule>(stage, spirv);
+#endif
 #ifdef DH_METAL_ENABLED
             case GraphicsAPI::Metal:
                 return make<MetalShaderModule>(stage, spirv);

@@ -8,6 +8,9 @@
 #include "Dahlia/Graphics/GraphicsPipeline.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLGraphicsPipeline.h"
+#ifdef DH_VULKAN_ENABLED
+#include "Dahlia/Platform/Vulkan/VulkanGraphicsPipeline.h"
+#endif
 #ifdef DH_METAL_ENABLED
 #include "Dahlia/Platform/Metal/MetalGraphicsPipeline.h"
 #endif
@@ -74,6 +77,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLGraphicsPipeline>(desc);
+#ifdef DH_VULKAN_ENABLED
+            case GraphicsAPI::Vulkan:
+                return make<VulkanGraphicsPipeline>(desc);
+#endif
 #ifdef DH_METAL_ENABLED
             case GraphicsAPI::Metal:
                 return make<MetalGraphicsPipeline>(desc);

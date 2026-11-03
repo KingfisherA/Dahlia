@@ -3,6 +3,9 @@
 #include "Dahlia/Graphics/Framebuffer.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLFramebuffer.h"
+#ifdef DH_VULKAN_ENABLED
+#include "Dahlia/Platform/Vulkan/VulkanFramebuffer.h"
+#endif
 #ifdef DH_METAL_ENABLED
 #include "Dahlia/Platform/Metal/MetalFramebuffer.h"
 #endif
@@ -31,6 +34,10 @@ namespace DH
         {
             case GraphicsAPI::OpenGL:
                 return make<OpenGLFramebuffer>(spec);
+#ifdef DH_VULKAN_ENABLED
+            case GraphicsAPI::Vulkan:
+                return make<VulkanFramebuffer>(spec);
+#endif
 #ifdef DH_METAL_ENABLED
             case GraphicsAPI::Metal:
                 return make<MetalFramebuffer>(spec);

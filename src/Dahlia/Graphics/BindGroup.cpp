@@ -2,6 +2,9 @@
 
 #include "Dahlia/Graphics/BindGroup.h"
 #include "Dahlia/Platform/GPUContext.h"
+#ifdef DH_VULKAN_ENABLED
+#include "Dahlia/Platform/Vulkan/VulkanBindGroup.h"
+#endif
 
 namespace DH
 {
@@ -67,6 +70,10 @@ namespace DH
             case GraphicsAPI::OpenGL:
             case GraphicsAPI::Metal:
                 return make<GenericBindGroupLayout>(entries);
+#ifdef DH_VULKAN_ENABLED
+            case GraphicsAPI::Vulkan:
+                return make<VulkanBindGroupLayout>(entries);
+#endif
             default:
                 throw std::runtime_error(
                   "BindGroupLayout is not implemented for this graphics API yet");
@@ -81,6 +88,10 @@ namespace DH
             case GraphicsAPI::OpenGL:
             case GraphicsAPI::Metal:
                 return make<GenericBindGroup>(layout, entries);
+#ifdef DH_VULKAN_ENABLED
+            case GraphicsAPI::Vulkan:
+                return make<VulkanBindGroup>(layout, entries);
+#endif
             default:
                 throw std::runtime_error("BindGroup is not implemented for this graphics API yet");
         }

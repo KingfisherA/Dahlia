@@ -43,6 +43,8 @@ namespace DH::VK
                 return VK_FORMAT_R32G32B32_SFLOAT;
             case Format::RGBA32F:
                 return VK_FORMAT_R32G32B32A32_SFLOAT;
+            case Format::RGBA16F:
+                return VK_FORMAT_R16G16B16A16_SFLOAT;
             default:
                 return VK_FORMAT_UNDEFINED;
         }

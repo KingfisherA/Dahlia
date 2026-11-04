@@ -29,6 +29,8 @@ namespace DH::MTLConv
                 return MTL::PixelFormatRG32Float;
             case Format::RGBA32F:
                 return MTL::PixelFormatRGBA32Float;
+            case Format::RGBA16F:
+                return MTL::PixelFormatRGBA16Float;
             case Format::D24S8:
                 return device->depth24Stencil8PixelFormatSupported()
                          ? MTL::PixelFormatDepth24Unorm_Stencil8
@@ -62,6 +64,8 @@ namespace DH::MTLConv
                 return MTL::VertexFormatFloat3;
             case Format::RGBA32F:
                 return MTL::VertexFormatFloat4;
+            case Format::RGBA16F:
+                return MTL::VertexFormatHalf4;
             default:
                 return MTL::VertexFormatInvalid;
         }

@@ -38,6 +38,8 @@ namespace DH::GL
                 return { GL_RGB32F, GL_RGB, GL_FLOAT };
             case Format::RGBA32F:
                 return { GL_RGBA32F, GL_RGBA, GL_FLOAT };
+            case Format::RGBA16F:
+                return { GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT };
             case Format::D24S8:
                 return { GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8 };
             case Format::D32F:
@@ -63,6 +65,8 @@ namespace DH::GL
             case Format::RGB32F:
             case Format::RGBA32F:
                 return { (GLint)FormatComponentCount(format), GL_FLOAT, GL_FALSE };
+            case Format::RGBA16F:
+                return { 4, GL_HALF_FLOAT, GL_FALSE };
             case Format::R8:
             case Format::RG8:
             case Format::RGB8:

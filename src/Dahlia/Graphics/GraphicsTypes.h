@@ -31,6 +31,11 @@ namespace DH
         RGB32F,
         RGBA32F,
 
+        // Colour, 16 bit float per channel. Prefer this to RGBA32F for filtered render targets:
+        // 32 bit float filtering is optional on Vulkan and missing on Apple GPUs before M3.
+        // Upload data as IEEE half floats.
+        RGBA16F,
+
         // Depth / stencil
         D24S8,
         D32F
@@ -63,6 +68,7 @@ namespace DH
             case Format::RGBA8:
             case Format::BGRA8:
             case Format::RGBA32F:
+            case Format::RGBA16F:
                 return 4;
             default:
                 return 0;
@@ -72,7 +78,7 @@ namespace DH
     [[nodiscard]] constexpr bool IsFloatFormat(Format format) noexcept
     {
         return format == Format::R32F || format == Format::RG32F || format == Format::RGB32F ||
-               format == Format::RGBA32F;
+               format == Format::RGBA32F || format == Format::RGBA16F;
     }
 
     // Size in bytes of one element (pixel or vertex attribute) of the format
@@ -80,6 +86,8 @@ namespace DH
     {
         if (format == Format::D24S8 || format == Format::D32F)
             return 4;
+        if (format == Format::RGBA16F)
+            return 8;
         return FormatComponentCount(format) * (IsFloatFormat(format) ? 4u : 1u);
     }
 

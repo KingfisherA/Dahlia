@@ -390,6 +390,8 @@ namespace DH
                 return VK_FORMAT_R32G32_SFLOAT;
             case Format::RGBA32F:
                 return VK_FORMAT_R32G32B32A32_SFLOAT;
+            case Format::RGBA16F:
+                return VK_FORMAT_R16G16B16A16_SFLOAT;
             case Format::D24S8:
                 return mDepthStencilFormat;
             case Format::D32F:

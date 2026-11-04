@@ -155,6 +155,52 @@ namespace DH::GL
         }
     }
 
+    inline GLenum ToBlendFactor(BlendFactor factor) noexcept
+    {
+        switch (factor)
+        {
+            case BlendFactor::Zero:
+                return GL_ZERO;
+            default:
+            case BlendFactor::One:
+                return GL_ONE;
+            case BlendFactor::SrcColour:
+                return GL_SRC_COLOR;
+            case BlendFactor::OneMinusSrcColour:
+                return GL_ONE_MINUS_SRC_COLOR;
+            case BlendFactor::DstColour:
+                return GL_DST_COLOR;
+            case BlendFactor::OneMinusDstColour:
+                return GL_ONE_MINUS_DST_COLOR;
+            case BlendFactor::SrcAlpha:
+                return GL_SRC_ALPHA;
+            case BlendFactor::OneMinusSrcAlpha:
+                return GL_ONE_MINUS_SRC_ALPHA;
+            case BlendFactor::DstAlpha:
+                return GL_DST_ALPHA;
+            case BlendFactor::OneMinusDstAlpha:
+                return GL_ONE_MINUS_DST_ALPHA;
+        }
+    }
+
+    inline GLenum ToBlendOp(BlendOp op) noexcept
+    {
+        switch (op)
+        {
+            default:
+            case BlendOp::Add:
+                return GL_FUNC_ADD;
+            case BlendOp::Subtract:
+                return GL_FUNC_SUBTRACT;
+            case BlendOp::ReverseSubtract:
+                return GL_FUNC_REVERSE_SUBTRACT;
+            case BlendOp::Min:
+                return GL_MIN;
+            case BlendOp::Max:
+                return GL_MAX;
+        }
+    }
+
     inline GLenum ToMinFilter(Filter filter, MipmapMode mipmapMode) noexcept
     {
         const bool linear = filter == Filter::Linear;

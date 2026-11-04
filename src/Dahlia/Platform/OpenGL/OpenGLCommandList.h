@@ -61,7 +61,7 @@ namespace DH
             bool valid = false;
             RasterState raster;
             DepthState depth;
-            BlendPreset blend = BlendPreset::None;
+            BlendDesc blend;
         };
 
         void ResetDrawState();

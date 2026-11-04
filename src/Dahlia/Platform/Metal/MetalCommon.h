@@ -157,6 +157,52 @@ namespace DH::MTLConv
         }
     }
 
+    inline MTL::BlendFactor ToBlendFactor(BlendFactor factor) noexcept
+    {
+        switch (factor)
+        {
+            case BlendFactor::Zero:
+                return MTL::BlendFactorZero;
+            default:
+            case BlendFactor::One:
+                return MTL::BlendFactorOne;
+            case BlendFactor::SrcColour:
+                return MTL::BlendFactorSourceColor;
+            case BlendFactor::OneMinusSrcColour:
+                return MTL::BlendFactorOneMinusSourceColor;
+            case BlendFactor::DstColour:
+                return MTL::BlendFactorDestinationColor;
+            case BlendFactor::OneMinusDstColour:
+                return MTL::BlendFactorOneMinusDestinationColor;
+            case BlendFactor::SrcAlpha:
+                return MTL::BlendFactorSourceAlpha;
+            case BlendFactor::OneMinusSrcAlpha:
+                return MTL::BlendFactorOneMinusSourceAlpha;
+            case BlendFactor::DstAlpha:
+                return MTL::BlendFactorDestinationAlpha;
+            case BlendFactor::OneMinusDstAlpha:
+                return MTL::BlendFactorOneMinusDestinationAlpha;
+        }
+    }
+
+    inline MTL::BlendOperation ToBlendOperation(BlendOp op) noexcept
+    {
+        switch (op)
+        {
+            default:
+            case BlendOp::Add:
+                return MTL::BlendOperationAdd;
+            case BlendOp::Subtract:
+                return MTL::BlendOperationSubtract;
+            case BlendOp::ReverseSubtract:
+                return MTL::BlendOperationReverseSubtract;
+            case BlendOp::Min:
+                return MTL::BlendOperationMin;
+            case BlendOp::Max:
+                return MTL::BlendOperationMax;
+        }
+    }
+
     inline MTL::SamplerMinMagFilter ToMinMagFilter(Filter filter) noexcept
     {
         return filter == Filter::Linear ? MTL::SamplerMinMagFilterLinear

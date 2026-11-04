@@ -148,9 +148,103 @@ namespace DH
 
     enum class BlendPreset : uint8_t
     {
-        None = 0, // Blending disabled
-        Alpha,    // src * srcAlpha + dst * (1 - srcAlpha)
-        Additive  // src * srcAlpha + dst
+        None = 0,   // Blending disabled
+        Alpha,      // src * srcAlpha + dst * (1 - srcAlpha)
+        Additive,   // src * srcAlpha + dst (alpha weighted)
+        AdditiveOne // src + dst, for every channel (accumulation; ignores alpha)
+    };
+
+    enum class BlendFactor : uint8_t
+    {
+        Zero = 0,
+        One,
+        SrcColour,
+        OneMinusSrcColour,
+        DstColour,
+        OneMinusDstColour,
+        SrcAlpha,
+        OneMinusSrcAlpha,
+        DstAlpha,
+        OneMinusDstAlpha
+    };
+
+    // Min and Max ignore the blend factors on every backend
+    enum class BlendOp : uint8_t
+    {
+        Add = 0,
+        Subtract,        // src - dst
+        ReverseSubtract, // dst - src
+        Min,
+        Max
+    };
+
+    // Blending for one colour attachment: result = src * srcFactor <op> dst * dstFactor, with
+    // separate factors for the colour (RGB) and alpha channels. Implicitly constructible from a
+    // BlendPreset.
+    struct DH_API BlendState
+    {
+        bool enabled = false;
+        BlendFactor srcColour = BlendFactor::One;
+        BlendFactor dstColour = BlendFactor::Zero;
+        BlendOp colourOp = BlendOp::Add;
+        BlendFactor srcAlpha = BlendFactor::One;
+        BlendFactor dstAlpha = BlendFactor::Zero;
+        BlendOp alphaOp = BlendOp::Add;
+
+        constexpr BlendState() = default;
+
+        // Same factors and op for colour and alpha
+        constexpr BlendState(BlendFactor src, BlendFactor dst, BlendOp op = BlendOp::Add)
+          : enabled(true)
+          , srcColour(src)
+          , dstColour(dst)
+          , colourOp(op)
+          , srcAlpha(src)
+          , dstAlpha(dst)
+          , alphaOp(op)
+        {
+        }
+
+        constexpr BlendState(BlendFactor srcColour,
+                             BlendFactor dstColour,
+                             BlendOp colourOp,
+                             BlendFactor srcAlpha,
+                             BlendFactor dstAlpha,
+                             BlendOp alphaOp)
+          : enabled(true)
+          , srcColour(srcColour)
+          , dstColour(dstColour)
+          , colourOp(colourOp)
+          , srcAlpha(srcAlpha)
+          , dstAlpha(dstAlpha)
+          , alphaOp(alphaOp)
+        {
+        }
+
+        constexpr BlendState(BlendPreset preset) // NOLINT(google-explicit-constructor)
+        {
+            switch (preset)
+            {
+                case BlendPreset::None:
+                    break;
+                case BlendPreset::Alpha:
+                    *this = BlendState(BlendFactor::SrcAlpha,
+                                       BlendFactor::OneMinusSrcAlpha,
+                                       BlendOp::Add,
+                                       BlendFactor::One,
+                                       BlendFactor::OneMinusSrcAlpha,
+                                       BlendOp::Add);
+                    break;
+                case BlendPreset::Additive:
+                    *this = BlendState(BlendFactor::SrcAlpha, BlendFactor::One);
+                    break;
+                case BlendPreset::AdditiveOne:
+                    *this = BlendState(BlendFactor::One, BlendFactor::One);
+                    break;
+            }
+        }
+
+        constexpr bool operator==(const BlendState&) const = default;
     };
 
     enum class IndexType : uint8_t

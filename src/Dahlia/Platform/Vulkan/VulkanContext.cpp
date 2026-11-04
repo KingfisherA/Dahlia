@@ -251,6 +251,7 @@ namespace DH
                 mQueueFamily = *family;
                 mDeviceProperties = props;
                 mFillModeNonSolid = features.features.fillModeNonSolid == VK_TRUE;
+                mIndependentBlend = features.features.independentBlend == VK_TRUE;
                 mPortabilitySubset = HasExtension(extensions, PORTABILITY_SUBSET_EXTENSION);
             }
         }
@@ -288,6 +289,7 @@ namespace DH
         features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         features.pNext = &features13;
         features.features.fillModeNonSolid = mFillModeNonSolid ? VK_TRUE : VK_FALSE;
+        features.features.independentBlend = mIndependentBlend ? VK_TRUE : VK_FALSE;
 
         VkDeviceCreateInfo createInfo{};
         createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;

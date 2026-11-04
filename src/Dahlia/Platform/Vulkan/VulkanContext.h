@@ -54,6 +54,8 @@ namespace DH
         // Linear, clamp to edge. Used to show render target textures in ImGui.
         [[nodiscard]] VkSampler GetDefaultSampler() const { return mDefaultSampler; }
         [[nodiscard]] bool SupportsNonSolidFill() const { return mFillModeNonSolid; }
+        // Different blend state per colour attachment
+        [[nodiscard]] bool SupportsIndependentBlend() const { return mIndependentBlend; }
 
         uint32_t FindMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties) const;
 
@@ -84,6 +86,7 @@ namespace DH
         bool mValidationEnabled = false;
         bool mPortabilitySubset = false;
         bool mFillModeNonSolid = false;
+        bool mIndependentBlend = false;
 
         VkInstance mInstance = VK_NULL_HANDLE;
         VkDebugUtilsMessengerEXT mDebugMessenger = VK_NULL_HANDLE;

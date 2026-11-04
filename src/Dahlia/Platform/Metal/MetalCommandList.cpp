@@ -40,19 +40,22 @@ namespace DH
         // Autoreleased; lives until the frame's autorelease pool is drained
         mPassDesc = MTL::RenderPassDescriptor::renderPassDescriptor();
 
-        auto setColour = [&](uint32_t index, MTL::Texture* texture)
+        auto setColour = [&](uint32_t index, MTL::Texture* texture, uint32_t level, uint32_t depthPlane)
         {
             MTL::RenderPassColorAttachmentDescriptor* colour = mPassDesc->colorAttachments()->object(index);
             colour->setTexture(texture);
+            colour->setLevel(level);
+            colour->setDepthPlane(depthPlane);
             colour->setLoadAction(MTLConv::ToLoadAction(desc.colourLoadOp));
             colour->setStoreAction(MTL::StoreActionStore);
             colour->setClearColor(MTL::ClearColor::Make(
               desc.clearColour.r, desc.clearColour.g, desc.clearColour.b, desc.clearColour.a));
         };
-        auto setDepth = [&](MTL::Texture* texture, bool stencil)
+        auto setDepth = [&](MTL::Texture* texture, bool stencil, uint32_t level)
         {
             MTL::RenderPassDepthAttachmentDescriptor* depth = mPassDesc->depthAttachment();
             depth->setTexture(texture);
+            depth->setLevel(level);
             depth->setLoadAction(MTLConv::ToLoadAction(desc.depthLoadOp));
             depth->setStoreAction(MTL::StoreActionStore);
             depth->setClearDepth(desc.clearDepth);
@@ -60,6 +63,7 @@ namespace DH
             {
                 MTL::RenderPassStencilAttachmentDescriptor* st = mPassDesc->stencilAttachment();
                 st->setTexture(texture);
+                st->setLevel(level);
                 st->setLoadAction(MTLConv::ToLoadAction(desc.depthLoadOp));
                 st->setStoreAction(MTL::StoreActionStore);
                 st->setClearStencil(desc.clearStencil);
@@ -72,17 +76,17 @@ namespace DH
             mTargetWidth = (uint32_t)framebuffer->GetWidth();
             mTargetHeight = (uint32_t)framebuffer->GetHeight();
             uint32_t index = 0;
-            for (const sRef<MetalTexture2D>& texture : framebuffer->GetColourAttachments())
-                setColour(index++, texture->GetMetalTexture());
-            if (const sRef<MetalTexture2D>& depth = framebuffer->GetDepthAttachment())
-                setDepth(depth->GetMetalTexture(), HasStencil(depth->GetFormat()));
+            for (const MetalFramebuffer::Attachment& colour : framebuffer->GetColourAttachments())
+                setColour(index++, colour.texture, colour.level, colour.depthPlane);
+            if (const auto& depth = framebuffer->GetDepthAttachment())
+                setDepth(depth->texture, HasStencil(depth->format), depth->level);
         }
         else
         {
             mTargetWidth = (uint32_t)mBackBuffer->width();
             mTargetHeight = (uint32_t)mBackBuffer->height();
-            setColour(0, mBackBuffer);
-            setDepth(mBackDepth, false);
+            setColour(0, mBackBuffer, 0, 0);
+            setDepth(mBackDepth, false, 0);
         }
 
         mEncoder = mCommandBuffer->renderCommandEncoder(mPassDesc);

@@ -203,10 +203,9 @@ namespace DH
                             else
                                 mEncoder->setFragmentBuffer(buffer, entry.offset, slot->index);
                         }
-                        else if (slot->type == ShaderResourceType::CombinedTextureSampler && entry.texture)
+                        else if (IsTextureResource(slot->type) && entry.texture)
                         {
-                            MTL::Texture* texture =
-                              static_cast<const MetalTexture2D&>(*entry.texture).GetMetalTexture();
+                            MTL::Texture* texture = AsMetalTexture(*entry.texture).GetMetalTexture();
                             MTL::SamplerState* sampler =
                               static_cast<const MetalSampler&>(*entry.sampler).GetSamplerState();
                             if (isVertex)

@@ -152,6 +152,22 @@ namespace DH::VK
                 return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
             case AddressMode::ClampToEdge:
                 return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+            case AddressMode::ClampToBorder:
+                return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+        }
+    }
+
+    inline VkBorderColor ToBorderColor(BorderColour colour) noexcept
+    {
+        switch (colour)
+        {
+            default:
+            case BorderColour::TransparentBlack:
+                return VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
+            case BorderColour::OpaqueBlack:
+                return VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK;
+            case BorderColour::OpaqueWhite:
+                return VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
         }
     }
 
@@ -260,7 +276,9 @@ namespace DH::VK
         barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.image = image;
-        barrier.subresourceRange = { aspect, baseMip, mipCount, 0, 1 };
+        // Every layer: for 2D array compatible 3D images this covers all depth slices both with
+        // and without VK_KHR_maintenance9
+        barrier.subresourceRange = { aspect, baseMip, mipCount, 0, VK_REMAINING_ARRAY_LAYERS };
 
         vkCmdPipelineBarrier(cmd,
                              VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,

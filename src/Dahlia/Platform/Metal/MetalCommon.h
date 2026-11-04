@@ -158,6 +158,22 @@ namespace DH::MTLConv
                 return MTL::SamplerAddressModeMirrorRepeat;
             case AddressMode::ClampToEdge:
                 return MTL::SamplerAddressModeClampToEdge;
+            case AddressMode::ClampToBorder:
+                return MTL::SamplerAddressModeClampToBorderColor;
+        }
+    }
+
+    inline MTL::SamplerBorderColor ToBorderColor(BorderColour colour) noexcept
+    {
+        switch (colour)
+        {
+            default:
+            case BorderColour::TransparentBlack:
+                return MTL::SamplerBorderColorTransparentBlack;
+            case BorderColour::OpaqueBlack:
+                return MTL::SamplerBorderColorOpaqueBlack;
+            case BorderColour::OpaqueWhite:
+                return MTL::SamplerBorderColorOpaqueWhite;
         }
     }
 

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 #include "Dahlia/Dahlia-API.h"
 #include "Dahlia/Graphics/CommandList.h"

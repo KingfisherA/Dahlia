@@ -156,6 +156,27 @@ namespace DH::GL
                 return GL_MIRRORED_REPEAT;
             case AddressMode::ClampToEdge:
                 return GL_CLAMP_TO_EDGE;
+            case AddressMode::ClampToBorder:
+                return GL_CLAMP_TO_BORDER;
+        }
+    }
+
+    struct BorderColourValue
+    {
+        GLfloat rgba[4];
+    };
+
+    inline BorderColourValue ToBorderColour(BorderColour colour) noexcept
+    {
+        switch (colour)
+        {
+            default:
+            case BorderColour::TransparentBlack:
+                return { { 0.0f, 0.0f, 0.0f, 0.0f } };
+            case BorderColour::OpaqueBlack:
+                return { { 0.0f, 0.0f, 0.0f, 1.0f } };
+            case BorderColour::OpaqueWhite:
+                return { { 1.0f, 1.0f, 1.0f, 1.0f } };
         }
     }
 

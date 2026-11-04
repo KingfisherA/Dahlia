@@ -341,10 +341,9 @@ namespace DH
                                           (GLintptr)entry.offset,
                                           (GLsizeiptr)size);
                     }
-                    else if (slot->type == ShaderResourceType::CombinedTextureSampler &&
-                             entry.texture)
+                    else if (IsTextureResource(slot->type) && entry.texture)
                     {
-                        const auto& texture = static_cast<const OpenGLTexture2D&>(*entry.texture);
+                        const OpenGLTextureBase& texture = AsOpenGLTexture(*entry.texture);
                         glActiveTexture(GL_TEXTURE0 + slot->slot);
                         glBindTexture(texture.GetTarget(), texture.GetID());
                         glBindSampler(slot->slot,

@@ -7,12 +7,14 @@
 #include <vector>
 
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 
 #include "Dahlia/Dahlia-API.h"
 
 namespace DH
 {
     using Dimension2D = glm::vec<2, size_t>;
+    using Dimension3D = glm::vec<3, size_t>;
 
     enum class Format : uint8_t
     {
@@ -285,8 +287,42 @@ namespace DH
     {
         Repeat = 0,
         MirroredRepeat,
-        ClampToEdge
+        ClampToEdge,
+        ClampToBorder // Samples outside [0, 1] return SamplerDesc::borderColour
     };
+
+    // Limited to the border colours Metal supports
+    enum class BorderColour : uint8_t
+    {
+        TransparentBlack = 0, // (0, 0, 0, 0)
+        OpaqueBlack,          // (0, 0, 0, 1)
+        OpaqueWhite           // (1, 1, 1, 1)
+    };
+
+    enum class TextureType : uint8_t
+    {
+        Texture2D = 0,
+        Texture3D
+    };
+
+    // How a texture may be used. Every texture can be sampled; RenderTarget additionally lets it
+    // be a framebuffer attachment (FramebufferAttachment with an existing texture).
+    enum class TextureUsage : uint8_t
+    {
+        Sampled = 1 << 0,
+        RenderTarget = 1 << 1,
+        SampledRenderTarget = Sampled | RenderTarget
+    };
+
+    constexpr TextureUsage operator|(TextureUsage a, TextureUsage b) noexcept
+    {
+        return static_cast<TextureUsage>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
+    }
+
+    constexpr bool operator&(TextureUsage a, TextureUsage b) noexcept
+    {
+        return (static_cast<uint8_t>(a) & static_cast<uint8_t>(b)) != 0;
+    }
 
     // Describes the attachments a pipeline renders into. Vulkan and Metal bake this into the
     // pipeline object; OpenGL ignores it.

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -225,7 +226,11 @@ namespace DH
             mBindGroupsDirty = false;
         }
 
-        const uint32_t pushSize = mPipeline->GetDesc().pushConstantSize;
+        // MSL pads the push constant struct to its alignment (16 bytes once it holds a vec4/mat4),
+        // so e.g. a 68 byte {mat4, float} block is 80 bytes in MSL. Upload the padded size; the
+        // shadow copy is MAX_PUSH_CONSTANT_SIZE bytes, so this never reads past it.
+        const uint32_t pushSize =
+          std::min((mPipeline->GetDesc().pushConstantSize + 15u) & ~15u, MAX_PUSH_CONSTANT_SIZE);
         if (mPushConstantsDirty && pushSize > 0)
         {
             if (vertex.UsesPushConstants())

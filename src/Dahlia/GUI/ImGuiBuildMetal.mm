@@ -1,5 +1,5 @@
 // Compiles the Dear ImGui Metal renderer backend into Dahlia (only when Metal is enabled).
-// Built with ARC (see Projects/Dahlia.cmake).
+// Built with ARC (see src/Dahlia/CMakeLists.txt).
 
 // Upstream backend code: it annotates only some pointers with nullability specifiers, and uses
 // MTLStorageModeManaged (deprecated in the macOS 27 SDK) for Intel Macs

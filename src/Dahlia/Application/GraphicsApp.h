@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bitset>
 #include <string>
 #include <imgui.h>
 #include <glm/glm.hpp>
@@ -81,6 +82,9 @@ namespace DH {
         bool mIsViewportFocused = false;
         bool mRenderViewport = true;
 
+        // Whether a key is held down (any number at once, e.g. W and A to move diagonally)
+        [[nodiscard]] bool IsKeyHeld(KeyCode key) const;
+
         void RenderViewport();
 
         std::string mVersionStr, mVendorStr, mShadingLanguageStr;
@@ -101,8 +105,12 @@ namespace DH {
         glm::vec2 mLastMousePos{};
         glm::vec2 mDeltaMousePos{};
         MouseButton mMouseButtonDown = MouseButton::None;
+        // The last key pressed while it is held (see IsKeyHeld for all of them), and the modifiers
+        // with it
         KeyCode mKeyDown = KeyCode::UNKNOWN;
         int mKeyMods = 0;
+        // Every key held down, by key code (KeyCode's values run up to K_MENU)
+        std::bitset<(size_t) KeyCode::K_MENU + 1> mKeysHeld;
 
         double mDeltaScroll = 0.0;
         double mLastScrollTime = 0.0;

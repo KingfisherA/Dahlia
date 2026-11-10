@@ -204,7 +204,8 @@ namespace DH::InfoApplication
     {
         GraphicsApp::OnMouseMove(e);
 
-        if (mIsViewportFocused)
+        // (The movement keys are handled each frame, in OnRender)
+        if (mIsViewportFocused && mMouseButtonDown != MouseButton::None)
         {
             mDeltaMousePos /= glm::vec2((float)mWindow->GetWidth(), (float)mWindow->GetHeight());
             mCam.UpdateMovement(mDeltaMousePos, mMouseButtonDown, mKeyDown, mKeyMods);
@@ -225,6 +226,11 @@ namespace DH::InfoApplication
 
     void Application::OnRender(CommandList& cmd)
     {
+        // W/A/S/D move the camera relative to where it is looking, while the viewport is focused and
+        // no text is being typed
+        if (mIsViewportFocused && !ImGui::GetIO().WantTextInput)
+            mCam.UpdateKeyMovement(IsKeyHeld(KeyCode::K_W), IsKeyHeld(KeyCode::K_S), IsKeyHeld(KeyCode::K_A),
+                                   IsKeyHeld(KeyCode::K_D), (float)mDeltaTime);
         mCam.UpdateCamera((float)mDeltaTime);
 
         RenderPassDesc pass;

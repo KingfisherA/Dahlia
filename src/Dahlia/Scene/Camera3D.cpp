@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cmath>
 #include<iostream>
 #define GLM_RADIANS
 #include <glm/glm.hpp>
@@ -29,30 +31,49 @@ namespace DH {
         } else if (buttonClicked == MouseButton::Left) {
             mPitchVel -= mouseDPosNormalised.y * mPitchYawAcc;
             mYawVel += mouseDPosNormalised.x * mPitchYawAcc;
-        } else {
-            glm::vec3 vecToCam = normalize(mCentrePos - mActualPos);
-
-            glm::vec3 deltaVec(0.0f);
-
-            if (key == KeyCode::K_W) {
-                deltaVec = vecToCam;
-            }
-            if (key == KeyCode::K_S) {
-                deltaVec = -vecToCam;
-            }
-            if (key == KeyCode::K_A) {
-                deltaVec = glm::cross(vecToCam, glm::vec3(mViewMatrix[0][1], mViewMatrix[1][1], mViewMatrix[2][1]));
-            }
-            if (key == KeyCode::K_D) {
-                deltaVec = -glm::cross(
-                    vecToCam,
-                    glm::vec3(mViewMatrix[0][1], mViewMatrix[1][1], mViewMatrix[2][1])
-                    /*The camera's up vector in world space*/);
-            }
-
-
-            mPosVel += deltaVec;
+        } else if (key == KeyCode::K_W || key == KeyCode::K_S || key == KeyCode::K_A || key == KeyCode::K_D) {
+            UpdateKeyMovement(key == KeyCode::K_W, key == KeyCode::K_S, key == KeyCode::K_A, key == KeyCode::K_D, 1.0f / 60.0f);
         }
+    }
+
+    glm::vec3 Camera3D::GetKeyDirection(const bool forward, const bool backward, const bool left, const bool right) const {
+        // The camera's axes in world space: it looks along -z, with x to its right
+        const glm::vec3 viewRight(mInvViewMatrix[0]);
+        const glm::vec3 viewForward(-mInvViewMatrix[2]);
+
+        glm::vec3 direction(0.0f);
+        if (forward)
+            direction += viewForward;
+        if (backward)
+            direction -= viewForward;
+        if (left)
+            direction -= viewRight;
+        if (right)
+            direction += viewRight;
+        return glm::length2(direction) > 1e-12f ? glm::normalize(direction) : glm::vec3(0.0f);
+    }
+
+    void Camera3D::UpdateKeyMovement(const bool forward, const bool backward, const bool left, const bool right, const float deltaTime) {
+        UpdateKeyMovement(GetKeyDirection(forward, backward, left, right), mKeySpeed * mZoom, deltaTime);
+    }
+
+    void Camera3D::UpdateKeyMovement(const glm::vec3 &direction, const float speed, const float deltaTime) {
+        if (deltaTime <= 0.0f)
+            return;
+        // Eased towards the velocity the keys ask for (exponentially, so the same at any frame rate)
+        const glm::vec3 target = direction * speed;
+        const float blend = mKeySmoothing > 0.0f ? 1.0f - std::exp(-deltaTime / mKeySmoothing) : 1.0f;
+        mKeyVel += (target - mKeyVel) * blend;
+        // At rest once the distance left to glide is too small to see (relative to the zoom, so at
+        // any scale)
+        if (glm::length2(target) == 0.0f && glm::length(mKeyVel) * std::max(mKeySmoothing, deltaTime) < 1e-4f * mZoom)
+            mKeyVel = glm::vec3(0.0f);
+        if (glm::length2(mKeyVel) == 0.0f)
+            return;
+
+        mCentrePos += mKeyVel * deltaTime;
+        RecalculateActualPos();
+        RecalculateViewMatrix();
     }
 
     void Camera3D::UpdateZoom(double mouseWheelD) {

@@ -186,13 +186,27 @@ namespace DH {
     bool GraphicsApp::OnKeyPressed(KeyPressedEvent &e) {
         mKeyDown = e.GetKeyCode();
         mKeyMods = e.GetModifiers();
+        const int code = (int) e.GetKeyCode();
+        if (code >= 0 && (size_t) code < mKeysHeld.size())
+            mKeysHeld.set((size_t) code);
         return false;
     }
 
     bool GraphicsApp::OnKeyReleased(KeyReleasedEvent &e) {
-        mKeyDown = KeyCode::UNKNOWN;
-        mKeyMods = 0;
+        // (Only the key released: another may still be held)
+        if (e.GetKeyCode() == mKeyDown) {
+            mKeyDown = KeyCode::UNKNOWN;
+            mKeyMods = 0;
+        }
+        const int code = (int) e.GetKeyCode();
+        if (code >= 0 && (size_t) code < mKeysHeld.size())
+            mKeysHeld.reset((size_t) code);
         return false;
+    }
+
+    bool GraphicsApp::IsKeyHeld(const KeyCode key) const {
+        const int code = (int) key;
+        return code >= 0 && (size_t) code < mKeysHeld.size() && mKeysHeld.test((size_t) code);
     }
 
     bool GraphicsApp::OnMouseButtonPressed(MouseButtonPressedEvent &e) {

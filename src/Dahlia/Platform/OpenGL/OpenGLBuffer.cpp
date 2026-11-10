@@ -38,6 +38,16 @@ namespace DH
         glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
     }
 
+    void OpenGLBuffer::Read(void* dst, size_t size, size_t offset)
+    {
+        if (offset + size > mDesc.size)
+            throw std::out_of_range("OpenGLBuffer::Read reads past the end of the buffer");
+
+        glBindBuffer(GL_COPY_READ_BUFFER, mID);
+        glGetBufferSubData(GL_COPY_READ_BUFFER, (GLintptr)offset, (GLsizeiptr)size, dst);
+        glBindBuffer(GL_COPY_READ_BUFFER, 0);
+    }
+
     void OpenGLBuffer::Resize(size_t newSize, const void* data)
     {
         mDesc.size = newSize;

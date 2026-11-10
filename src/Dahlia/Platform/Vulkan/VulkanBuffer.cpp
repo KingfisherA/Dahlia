@@ -9,7 +9,8 @@ namespace DH
 {
     static VkBufferUsageFlags ToUsageFlags(BufferUsage usage)
     {
-        VkBufferUsageFlags flags = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+        // TRANSFER_SRC for Read on device local buffers
+        VkBufferUsageFlags flags = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
         if (usage & BufferUsage::Vertex)
             flags |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
         if (usage & BufferUsage::Index)
@@ -137,6 +138,63 @@ namespace DH
               VkBufferCopy region{ 0, offset, size };
               vkCmdCopyBuffer(cmd, staging, mBuffer, 1, &region);
           });
+
+        vkDestroyBuffer(ctx->GetDevice(), staging, nullptr);
+        vkFreeMemory(ctx->GetDevice(), stagingMemory, nullptr);
+    }
+
+    void VulkanBuffer::Read(void* dst, size_t size, size_t offset)
+    {
+        if (offset + size > mDesc.size)
+            throw std::out_of_range("VulkanBuffer::Read reads past the end of the buffer");
+        if (size == 0)
+            return;
+
+        auto* ctx = GPUContext::Get<VulkanGPUContext>();
+        // GPU writes (e.g. compute dispatches) are made visible to the host by the barriers the
+        // command list records after them
+        ctx->WaitIdle();
+
+        if (mMapped != nullptr)
+        {
+            std::memcpy(dst, static_cast<const uint8_t*>(mMapped) + offset, size);
+            return;
+        }
+
+        VkBuffer staging = VK_NULL_HANDLE;
+        VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+        CreateRaw(size,
+                  VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                  staging,
+                  stagingMemory);
+
+        ctx->SubmitImmediate(
+          [&](VkCommandBuffer cmd)
+          {
+              VkBufferCopy region{ offset, 0, size };
+              vkCmdCopyBuffer(cmd, mBuffer, staging, 1, &region);
+
+              VkMemoryBarrier barrier{};
+              barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+              barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+              barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+              vkCmdPipelineBarrier(cmd,
+                                   VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                   VK_PIPELINE_STAGE_HOST_BIT,
+                                   0,
+                                   1,
+                                   &barrier,
+                                   0,
+                                   nullptr,
+                                   0,
+                                   nullptr);
+          });
+
+        void* mapped = nullptr;
+        vkMapMemory(ctx->GetDevice(), stagingMemory, 0, VK_WHOLE_SIZE, 0, &mapped);
+        std::memcpy(dst, mapped, size);
+        vkUnmapMemory(ctx->GetDevice(), stagingMemory);
 
         vkDestroyBuffer(ctx->GetDevice(), staging, nullptr);
         vkFreeMemory(ctx->GetDevice(), stagingMemory, nullptr);

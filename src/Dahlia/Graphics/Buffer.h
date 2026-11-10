@@ -50,6 +50,10 @@ namespace DH
         // buffer; use Resize to grow it.
         virtual void Update(const void* data, size_t size, size_t offset = 0) = 0;
 
+        // Copy `size` bytes at `offset` from the buffer into `dst`. Blocks: waits for the GPU to
+        // finish all submitted work first, so use it for readback, not every frame.
+        virtual void Read(void* dst, size_t size, size_t offset = 0) = 0;
+
         // Reallocate the buffer. The previous contents are discarded. If data is non-null it is
         // uploaded as the new contents.
         virtual void Resize(size_t newSize, const void* data = nullptr) = 0;

@@ -23,6 +23,7 @@ namespace DH
         ~MetalBuffer() override;
 
         void Update(const void* data, size_t size, size_t offset = 0) override;
+        void Read(void* dst, size_t size, size_t offset = 0) override;
         void Resize(size_t newSize, const void* data = nullptr) override;
 
         [[nodiscard]] size_t GetSize() const override { return mDesc.size; }

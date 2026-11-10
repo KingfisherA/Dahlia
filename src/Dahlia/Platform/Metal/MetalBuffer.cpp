@@ -42,6 +42,21 @@ namespace DH
             mBuffer->didModifyRange(NS::Range::Make(offset, size));
     }
 
+    void MetalBuffer::Read(void* dst, size_t size, size_t offset)
+    {
+        if (offset + size > mDesc.size)
+            throw std::out_of_range("MetalBuffer::Read reads past the end of the buffer");
+        if (size == 0)
+            return;
+
+        auto* ctx = GPUContext::Get<MetalGPUContext>();
+        ctx->WaitIdle();
+        // Managed buffers (discrete GPUs) need GPU writes copied back to the CPU side
+        if (mBuffer->storageMode() == MTL::StorageModeManaged)
+            ctx->SubmitBlit([this](MTL::BlitCommandEncoder* blit) { blit->synchronizeResource(mBuffer); });
+        std::memcpy(dst, static_cast<const uint8_t*>(mBuffer->contents()) + offset, size);
+    }
+
     void MetalBuffer::Resize(size_t newSize, const void* data)
     {
         mBuffer->release();

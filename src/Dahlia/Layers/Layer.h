@@ -21,17 +21,17 @@ namespace DH
 
 		virtual void OnInit() {}
 		virtual void OnDestroy() {}
-		virtual void OnUpdate(const sRef<DH::Framebuffer> &screenBuffer, const Camera3D &cam,
-							  const glm::mat4 &projectionMatrix, const glm::vec2 &nearFarPlanes)
+		virtual void OnUpdate(const sRef<DH::Framebuffer> & /*screenBuffer*/, const Camera3D & /*cam*/,
+							  const glm::mat4 & /*projectionMatrix*/, const glm::vec2 & /*nearFarPlanes*/)
 		{
 		}
 		virtual void OnImGuiRender() {}
-		virtual void OnEvent(Event &e) {}
+		virtual void OnEvent(Event & /*e*/) {}
 
 		void SetRenderStyle(const PolygonMode renderMode) { mPolygonMode = renderMode; }
 		[[nodiscard]] PolygonMode GetRenderStyle() const { return mPolygonMode; }
 
-		virtual void Resize(unsigned int width, unsigned int height) {};
+		virtual void Resize(unsigned int /*width*/, unsigned int /*height*/) {}
 
 		inline const std::string &GetName() const { return m_Name; }
 

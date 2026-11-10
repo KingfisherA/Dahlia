@@ -121,9 +121,9 @@ namespace DH {
         unsigned char *&GetBitmap() { return mBitmap; }
 
     private:
-        FontAtlasMap mAtlasMap;
         unsigned char *mBitmap = nullptr;
         Dimension2D mDimensions;
+        FontAtlasMap mAtlasMap;
     };
 
     class DH_API FontAtlas : public FontAtlasBase {

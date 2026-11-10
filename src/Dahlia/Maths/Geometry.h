@@ -89,10 +89,10 @@ namespace DH {
         [[nodiscard]] uint8_t GetVertexSize() const { return mVertexSize; }
         //
     private:
+        uint8_t mVertexSize;
+
         std::vector<FloatType> mVertexArray, mNormalsArray, mTexCoordsArray;
         std::vector<IndexType> mIndicesArray;
-
-        uint8_t mVertexSize;
     };
 
 

@@ -61,7 +61,7 @@ namespace DH {
 
         // Record this frame's off-screen rendering (e.g. into the viewport framebuffer). The
         // display render pass for ImGui is begun after this returns.
-        virtual void OnRender(CommandList &cmd) {
+        virtual void OnRender(CommandList & /*cmd*/) {
         }
 
         virtual void OnImGuiRender() {

@@ -29,6 +29,8 @@ namespace DH
         void SetScissor(const glm::ivec4& scissor) override;
 
         void BindPipeline(const GraphicsPipeline& pipeline) override;
+        // OpenGL 4.1 has no compute: throws
+        void BindPipeline(const ComputePipeline& pipeline) override;
         void BindVertexBuffer(uint32_t binding, const Buffer& buffer, size_t offset = 0) override;
         void BindIndexBuffer(const Buffer& buffer, IndexType type, size_t offset = 0) override;
         void BindGroup(uint32_t set, const DH::BindGroup& group) override;
@@ -43,6 +45,8 @@ namespace DH
                          uint32_t firstIndex = 0,
                          int32_t vertexOffset = 0,
                          uint32_t firstInstance = 0) override;
+        // OpenGL 4.1 has no compute: throws
+        void Dispatch(uint32_t groupsX, uint32_t groupsY = 1, uint32_t groupsZ = 1) override;
 
         using CommandList::PushConstants;
 

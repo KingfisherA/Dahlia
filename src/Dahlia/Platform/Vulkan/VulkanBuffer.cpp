@@ -17,6 +17,8 @@ namespace DH
             flags |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
         if (usage & BufferUsage::Uniform)
             flags |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+        if (usage & BufferUsage::Storage)
+            flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
         return flags;
     }
 

@@ -24,8 +24,12 @@ namespace DH
                   [](const ShaderResource& a, const ShaderResource& b)
                   { return a.set != b.set ? a.set < b.set : a.binding < b.binding; });
 
-        const spv::ExecutionModel model =
-          stage == ShaderStage::Vertex ? spv::ExecutionModelVertex : spv::ExecutionModelFragment;
+        const spv::ExecutionModel model = stage == ShaderStage::Vertex   ? spv::ExecutionModelVertex
+                                          : stage == ShaderStage::Compute ? spv::ExecutionModelGLCompute
+                                                                          : spv::ExecutionModelFragment;
+        // The vertex stage reserves buffer indices from VERTEX_BUFFER_BASE for vertex buffers;
+        // Metal has 31 buffer argument slots per stage
+        const uint32_t bufferLimit = stage == ShaderStage::Vertex ? VERTEX_BUFFER_BASE : MAX_BUFFER_INDEX;
         spirv_cross::CompilerMSL compiler(spirv.data(), spirv.size());
 
         uint32_t nextBuffer = PUSH_CONSTANT_BUFFER_INDEX + 1, nextTexture = 0;
@@ -38,11 +42,15 @@ namespace DH
             binding.count = 1;
 
             ArgumentSlot slot{ resource.set, resource.binding, resource.type, 0 };
-            if (resource.type == ShaderResourceType::UniformBuffer)
+            if (IsBufferResource(resource.type))
             {
                 slot.index = binding.msl_buffer = nextBuffer++;
-                if (slot.index >= VERTEX_BUFFER_BASE)
-                    throw std::runtime_error("Too many uniform buffers in one Metal shader stage");
+                if (slot.index >= bufferLimit)
+                    throw std::runtime_error("Too many uniform/storage buffers in one Metal shader stage");
+            }
+            else if (IsStorageImageResource(resource.type))
+            {
+                slot.index = binding.msl_texture = nextTexture++;
             }
             else
             {

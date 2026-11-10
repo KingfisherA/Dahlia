@@ -15,6 +15,7 @@ add_library(Dahlia SHARED
   Application/GraphicsApp.cpp
   Graphics/BindGroup.cpp
   Graphics/Buffer.cpp
+  Graphics/ComputePipeline.cpp
   Graphics/Framebuffer.cpp
   Graphics/GPUMesh.cpp
   Graphics/GraphicsPipeline.cpp
@@ -99,6 +100,7 @@ if(DH_ENABLE_VULKAN)
     Platform/Vulkan/VulkanBindGroup.cpp
     Platform/Vulkan/VulkanBuffer.cpp
     Platform/Vulkan/VulkanCommandList.cpp
+    Platform/Vulkan/VulkanComputePipeline.cpp
     Platform/Vulkan/VulkanContext.cpp
     Platform/Vulkan/VulkanDisplay.cpp
     Platform/Vulkan/VulkanFramebuffer.cpp
@@ -118,6 +120,7 @@ if(DH_ENABLE_METAL)
     GUI/ImGuiBuildMetal.mm
     Platform/Metal/MetalBuffer.cpp
     Platform/Metal/MetalCommandList.cpp
+    Platform/Metal/MetalComputePipeline.cpp
     Platform/Metal/MetalContext.cpp
     Platform/Metal/MetalDisplay.mm
     Platform/Metal/MetalFramebuffer.cpp

@@ -17,6 +17,8 @@ namespace DH
         switch (GPUContext::GetAPI())
         {
             case GraphicsAPI::OpenGL:
+                if (desc.usage & BufferUsage::Storage)
+                    ThrowComputeUnsupported();
                 return make<OpenGLBuffer>(desc, initialData);
 #ifdef DH_VULKAN_ENABLED
             case GraphicsAPI::Vulkan:

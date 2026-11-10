@@ -4,6 +4,7 @@
 
 #include <spirv_glsl.hpp>
 
+#include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLShaderModule.h"
 #include "Dahlia/Platform/OpenGL/OpenGLTypes.h"
 #include "Dahlia/Utilities/Assert.h"
@@ -87,7 +88,14 @@ namespace DH
 
     OpenGLShaderModule::OpenGLShaderModule(ShaderStage stage, std::span<const uint32_t> spirv)
     {
+        if (stage == ShaderStage::Compute)
+            ThrowComputeUnsupported();
         mReflection = ShaderModule::Reflect(stage, spirv);
+        for (const ShaderResource& resource : mReflection.resources)
+        {
+            if (resource.type == ShaderResourceType::StorageBuffer || IsStorageImageResource(resource.type))
+                ThrowComputeUnsupported();
+        }
         mGLSLSource = TranslateToGLSL410(stage, spirv);
 
 #ifdef CONFIG_DEBUG

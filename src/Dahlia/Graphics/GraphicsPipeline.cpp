@@ -1,4 +1,5 @@
 #include <stdexcept>
+#include <string>
 
 #include "Dahlia/Graphics/PipelineValidation.h"
 #include "Dahlia/Graphics/ShaderModule.h"
@@ -25,6 +26,11 @@ namespace DH
 
     void GraphicsPipeline::Validate() const
     {
+        if (mDesc.vertexShader->GetStage() != ShaderStage::Vertex)
+            throw std::invalid_argument("GraphicsPipelineDesc::vertexShader is not a vertex shader");
+        if (mDesc.fragmentShader->GetStage() != ShaderStage::Fragment)
+            throw std::invalid_argument(
+              "GraphicsPipelineDesc::fragmentShader is not a fragment shader");
         if (mDesc.blend.size() > 1 &&
             mDesc.blend.size() != mDesc.targetLayout.colourFormats.size())
             throw std::invalid_argument(
@@ -32,7 +38,16 @@ namespace DH
               "targetLayout");
 
         for (const sRef<ShaderModule>& module : { mDesc.vertexShader, mDesc.fragmentShader })
+        {
+            for (const ShaderResource& resource : module->GetReflection().resources)
+            {
+                if (IsStorageImageResource(resource.type))
+                    throw std::invalid_argument("Storage image '" + resource.name +
+                                                "' used in a vertex/fragment shader; storage images "
+                                                "are compute only");
+            }
             ValidatePipelineLayout(*module, mDesc.bindGroupLayouts, mDesc.pushConstantSize, "GraphicsPipeline");
+        }
     }
 
     sRef<GraphicsPipeline> GraphicsPipeline::Create(const GraphicsPipelineDesc& desc)

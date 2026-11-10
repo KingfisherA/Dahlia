@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include <glm/vec3.hpp>
+
 #include "Dahlia/Dahlia-API.h"
 #include "Dahlia/Graphics/GraphicsTypes.h"
 #include "Dahlia/Utilities/Memory.h"
@@ -19,13 +21,33 @@ namespace DH
     // Authoring rules imposed by OpenGL 4.1:
     //   * Uniform and push_constant blocks must be std140 compatible (no scalar/vec2 arrays).
     //   * Use combined image samplers (sampler2D/sampler3D), not separate texture/sampler objects.
-    //   * No storage buffers, images or compute.
+    //
+    // Compute shaders, storage buffers (`buffer` blocks, std430) and storage images
+    // (image2D/image3D) are Vulkan and Metal only; using them on OpenGL throws. Vertex and fragment
+    // shaders may read storage buffers but should declare them `readonly`. Storage images are
+    // compute only, must declare a format qualifier (see IsStorageImageFormat) and should be
+    // `writeonly` or `readonly` where possible (read_write images need extra Metal support).
+    // Compute shaders must give their workgroup size with literal local_size_x/y/z values (not
+    // specialisation constants).
     enum class ShaderResourceType : uint8_t
     {
         UniformBuffer = 0,
-        CombinedTextureSampler,  // sampler2D, bound to a Texture2D
-        CombinedTextureSampler3D // sampler3D, bound to a Texture3D
+        CombinedTextureSampler,   // sampler2D, bound to a Texture2D
+        CombinedTextureSampler3D, // sampler3D, bound to a Texture3D
+        StorageBuffer,            // `buffer` block, bound to a Buffer with BufferUsage::Storage
+        StorageImage,             // image2D, bound to a Texture2D with TextureUsage::Storage
+        StorageImage3D            // image3D, bound to a Texture3D with TextureUsage::Storage
     };
+
+    [[nodiscard]] constexpr bool IsStorageImageResource(ShaderResourceType type) noexcept
+    {
+        return type == ShaderResourceType::StorageImage || type == ShaderResourceType::StorageImage3D;
+    }
+
+    [[nodiscard]] constexpr bool IsBufferResource(ShaderResourceType type) noexcept
+    {
+        return type == ShaderResourceType::UniformBuffer || type == ShaderResourceType::StorageBuffer;
+    }
 
     [[nodiscard]] constexpr bool IsTextureResource(ShaderResourceType type) noexcept
     {
@@ -46,6 +68,7 @@ namespace DH
         ShaderStage stage = ShaderStage::None;
         std::vector<ShaderResource> resources;
         uint32_t pushConstantSize = 0; // In bytes, 0 if the stage has no push_constant block
+        glm::uvec3 workgroupSize{ 0 }; // Compute only: local_size_x/y/z
     };
 
     class DH_API ShaderModule

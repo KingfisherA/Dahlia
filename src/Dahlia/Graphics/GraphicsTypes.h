@@ -98,8 +98,9 @@ namespace DH
         None = 0,
         Vertex = 1 << 0,
         Fragment = 1 << 1,
-        // Geometry/compute are intentionally absent: Metal has no geometry stage and OpenGL 4.1 has
-        // no compute. Add them behind GPULimits feature flags when needed.
+        // Vulkan and Metal only (GPULimits::supportsCompute); OpenGL 4.1 has no compute. Geometry
+        // is intentionally absent: Metal has no geometry stage.
+        Compute = 1 << 2,
         AllGraphics = Vertex | Fragment
     };
 
@@ -306,12 +307,16 @@ namespace DH
     };
 
     // How a texture may be used. Every texture can be sampled; RenderTarget additionally lets it
-    // be a framebuffer attachment (FramebufferAttachment with an existing texture).
+    // be a framebuffer attachment (FramebufferAttachment with an existing texture) and Storage
+    // lets compute shaders read and write it as an image2D/image3D (Vulkan and Metal only, and
+    // only for formats where IsStorageImageFormat is true).
     enum class TextureUsage : uint8_t
     {
         Sampled = 1 << 0,
         RenderTarget = 1 << 1,
-        SampledRenderTarget = Sampled | RenderTarget
+        Storage = 1 << 2,
+        SampledRenderTarget = Sampled | RenderTarget,
+        SampledStorage = Sampled | Storage
     };
 
     constexpr TextureUsage operator|(TextureUsage a, TextureUsage b) noexcept
@@ -322,6 +327,14 @@ namespace DH
     constexpr bool operator&(TextureUsage a, TextureUsage b) noexcept
     {
         return (static_cast<uint8_t>(a) & static_cast<uint8_t>(b)) != 0;
+    }
+
+    // Formats every Vulkan device and Mac GPU can use as storage images. The shader's image format
+    // qualifier must match: r32f, rg32f, rgba8, rgba16f, rgba32f.
+    [[nodiscard]] constexpr bool IsStorageImageFormat(Format format) noexcept
+    {
+        return format == Format::R32F || format == Format::RG32F || format == Format::RGBA8 ||
+               format == Format::RGBA16F || format == Format::RGBA32F;
     }
 
     // Describes the attachments a pipeline renders into. Vulkan and Metal bake this into the

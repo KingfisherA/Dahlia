@@ -10,6 +10,7 @@ namespace MTL
 {
     class Buffer;
     class CommandBuffer;
+    class ComputeCommandEncoder;
     class RenderCommandEncoder;
     class RenderPassDescriptor;
     class Texture;
@@ -17,15 +18,24 @@ namespace MTL
 
 namespace DH
 {
+    class MetalComputePipeline;
     class MetalGraphicsPipeline;
 
     // One MTLRenderCommandEncoder per render pass on the frame's command buffer. Bind groups and
     // push constants are applied at draw time using each shader stage's argument table layout.
+    //
+    // Compute: dispatches between render passes share one MTLComputeCommandEncoder, created on
+    // the first dispatch and ended by the next BeginRenderPass or Finish. Metal tracks hazards on
+    // (non-heap) resources between and within encoders, so no explicit barriers are needed.
     class DH_API MetalCommandList : public CommandList
     {
       public:
-        // Called by the display when a frame starts
+        // Called by the display when a frame starts. backBuffer/backDepth are null for command
+        // lists without a back buffer (GPUContext::SubmitCompute).
         void Begin(MTL::CommandBuffer* commandBuffer, MTL::Texture* backBuffer, MTL::Texture* backDepth);
+        // Ends any open compute encoder. Call before committing the command buffer. Throws if a
+        // render pass is still open.
+        void Finish();
 
         [[nodiscard]] MTL::CommandBuffer* GetCommandBuffer() const { return mCommandBuffer; }
         [[nodiscard]] MTL::RenderCommandEncoder* GetEncoder() const { return mEncoder; }
@@ -38,6 +48,7 @@ namespace DH
         void SetScissor(const glm::ivec4& scissor) override;
 
         void BindPipeline(const GraphicsPipeline& pipeline) override;
+        void BindPipeline(const ComputePipeline& pipeline) override;
         void BindVertexBuffer(uint32_t binding, const Buffer& buffer, size_t offset = 0) override;
         void BindIndexBuffer(const Buffer& buffer, IndexType type, size_t offset = 0) override;
         void BindGroup(uint32_t set, const DH::BindGroup& group) override;
@@ -52,12 +63,16 @@ namespace DH
                          uint32_t firstIndex = 0,
                          int32_t vertexOffset = 0,
                          uint32_t firstInstance = 0) override;
+        void Dispatch(uint32_t groupsX, uint32_t groupsY = 1, uint32_t groupsZ = 1) override;
 
         using CommandList::PushConstants;
 
       private:
         void FlushDrawState();
+        void FlushComputeState();
+        void EndComputeEncoder();
         void AssertInPass(const char* command) const;
+        void AssertOutsidePass(const char* command) const;
 
         MTL::CommandBuffer* mCommandBuffer = nullptr;
         MTL::Texture* mBackBuffer = nullptr;
@@ -76,5 +91,13 @@ namespace DH
         bool mBindGroupsDirty = false;
         std::array<uint8_t, MAX_PUSH_CONSTANT_SIZE> mPushConstantData{};
         bool mPushConstantsDirty = false;
+
+        MTL::ComputeCommandEncoder* mComputeEncoder = nullptr;
+        const MetalComputePipeline* mComputePipeline = nullptr;
+        bool mComputePipelineDirty = false;
+        std::array<const DH::BindGroup*, MAX_BIND_GROUPS> mComputeBindGroups{};
+        bool mComputeBindGroupsDirty = false;
+        std::array<uint8_t, MAX_PUSH_CONSTANT_SIZE> mComputePushConstantData{};
+        bool mComputePushConstantsDirty = false;
     };
 }

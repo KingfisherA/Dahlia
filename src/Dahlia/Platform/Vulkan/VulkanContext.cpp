@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstring>
 #include <iostream>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <string_view>
@@ -12,6 +13,7 @@
 
 #include "Dahlia/Graphics/FormatConversion.h"
 #include "Dahlia/Graphics/GraphicsPipeline.h"
+#include "Dahlia/Platform/Vulkan/VulkanCommandList.h"
 #include "Dahlia/Platform/Vulkan/VulkanCommon.h"
 #include "Dahlia/Platform/Vulkan/VulkanContext.h"
 #include "Dahlia/Utilities/Assert.h"
@@ -226,7 +228,8 @@ namespace DH
             if (!features13.dynamicRendering || !clipControl.depthClipControl)
                 continue;
 
-            // One queue family that can both draw and present keeps synchronisation simple
+            // One queue family that can draw, dispatch compute and present keeps synchronisation
+            // simple
             uint32_t familyCount = 0;
             vkGetPhysicalDeviceQueueFamilyProperties(device, &familyCount, nullptr);
             std::vector<VkQueueFamilyProperties> families(familyCount);
@@ -237,7 +240,8 @@ namespace DH
             {
                 VkBool32 present = VK_FALSE;
                 vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &present);
-                if ((families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && present)
+                const VkQueueFlags required = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
+                if ((families[i].queueFlags & required) == required && present)
                 {
                     family = i;
                     break;
@@ -339,12 +343,14 @@ namespace DH
         const VkDescriptorPoolSize poolSizes[] = {
             { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1024 },
             { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1024 },
+            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1024 },
+            { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1024 },
         };
         VkDescriptorPoolCreateInfo descriptorInfo{};
         descriptorInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         descriptorInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
         descriptorInfo.maxSets = 1024;
-        descriptorInfo.poolSizeCount = 2;
+        descriptorInfo.poolSizeCount = (uint32_t)std::size(poolSizes);
         descriptorInfo.pPoolSizes = poolSizes;
         DH_VK_CHECK(vkCreateDescriptorPool(mDevice, &descriptorInfo, nullptr, &mDescriptorPool),
                     "vkCreateDescriptorPool");
@@ -378,6 +384,12 @@ namespace DH
           std::min(MAX_PUSH_CONSTANT_SIZE, mDeviceProperties.limits.maxPushConstantsSize);
         // The flipped viewport stores row 0 of a render target at the top
         mLimits.textureOriginBottomLeft = false;
+
+        mLimits.supportsCompute = true;
+        mLimits.maxComputeWorkgroupInvocations =
+          mDeviceProperties.limits.maxComputeWorkGroupInvocations;
+        mLimits.minStorageBufferOffsetAlignment =
+          (uint32_t)mDeviceProperties.limits.minStorageBufferOffsetAlignment;
     }
 
     uint32_t VulkanGPUContext::FindMemoryType(uint32_t typeFilter,
@@ -520,6 +532,18 @@ namespace DH
             for (auto& item : garbage)
                 item.second();
         }
+    }
+
+    void VulkanGPUContext::SubmitCompute(const std::function<void(CommandList&)>& record)
+    {
+        VulkanCommandList list(nullptr);
+        SubmitImmediate(
+          [&](VkCommandBuffer cmd)
+          {
+              list.Begin(cmd);
+              record(list);
+              list.End();
+          });
     }
 
     void VulkanGPUContext::WaitIdle()

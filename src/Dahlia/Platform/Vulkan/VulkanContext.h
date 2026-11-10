@@ -37,6 +37,7 @@ namespace DH
         [[nodiscard]] const GPULimits& GetLimits() const override { return mLimits; }
 
         void WaitIdle() override;
+        void SubmitCompute(const std::function<void(CommandList&)>& record) override;
 
         std::string GetVersionStr() override;
         std::string GetVendorStr() override;

@@ -90,6 +90,14 @@ namespace DH
             (format == Format::RGB8 || format == Format::RGB32F))
             throw std::invalid_argument(
               "3 component formats cannot be render targets; use a 4 component format");
+        if (usage & TextureUsage::Storage)
+        {
+            if (GPUContext::GetAPI() == GraphicsAPI::OpenGL)
+                ThrowComputeUnsupported();
+            if (!IsStorageImageFormat(format))
+                throw std::invalid_argument("TextureUsage::Storage needs a storage image format "
+                                            "(R32F, RG32F, RGBA8, RGBA16F or RGBA32F)");
+        }
     }
 
     sRef<Texture2D> Texture2D::Create(const Dimension2D& dimensions,

@@ -4,6 +4,7 @@
 
 #include "Dahlia/GUI/Display.h"
 #include "Dahlia/Graphics/BindGroup.h"
+#include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLBuffer.h"
 #include "Dahlia/Platform/OpenGL/OpenGLCommandList.h"
 #include "Dahlia/Platform/OpenGL/OpenGLFramebuffer.h"
@@ -401,5 +402,15 @@ namespace DH
                                           vertexOffset);
 
         CheckGLErrors("OpenGLCommandList::DrawIndexed");
+    }
+
+    void OpenGLCommandList::BindPipeline(const ComputePipeline& /*pipeline*/)
+    {
+        ThrowComputeUnsupported();
+    }
+
+    void OpenGLCommandList::Dispatch(uint32_t /*groupsX*/, uint32_t /*groupsY*/, uint32_t /*groupsZ*/)
+    {
+        ThrowComputeUnsupported();
     }
 }

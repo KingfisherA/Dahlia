@@ -29,6 +29,8 @@ namespace DH
         [[nodiscard]] const GPULimits& GetLimits() const override { return mLimits; }
 
         void WaitIdle() override;
+        // OpenGL 4.1 has no compute: always throws
+        void SubmitCompute(const std::function<void(CommandList&)>& record) override;
 
         std::string GetVersionStr() override;
         std::string GetVendorStr() override;

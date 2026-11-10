@@ -90,6 +90,7 @@ namespace DH
         if (mFramePool == nullptr)
             throw std::logic_error("EndFrame called without BeginFrame");
 
+        mCommandList->Finish();
         mCommandBuffer->presentDrawable(mDrawable);
         mCommandBuffer->commit();
         GPUContext::Get<MetalGPUContext>()->SetLastCommandBuffer(mCommandBuffer);

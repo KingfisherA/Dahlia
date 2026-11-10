@@ -6,6 +6,7 @@
 #include <Metal/Metal.hpp>
 
 #include "Dahlia/Graphics/GraphicsPipeline.h"
+#include "Dahlia/Platform/Metal/MetalCommandList.h"
 #include "Dahlia/Platform/Metal/MetalContext.h"
 
 namespace DH
@@ -22,6 +23,12 @@ namespace DH
         mLimits.maxBindGroups = MAX_BIND_GROUPS;
         mLimits.maxPushConstantSize = MAX_PUSH_CONSTANT_SIZE;
         mLimits.textureOriginBottomLeft = false;
+
+        mLimits.supportsCompute = true;
+        mLimits.maxComputeWorkgroupInvocations = (uint32_t)mDevice->maxThreadsPerThreadgroup().width;
+        // Metal requires buffer offsets used by shaders to be 4 byte aligned (16 on some GPUs for
+        // vector types); 16 is safe everywhere
+        mLimits.minStorageBufferOffsetAlignment = 16;
     }
 
     void MetalGPUContext::SetLastCommandBuffer(MTL::CommandBuffer* commandBuffer)
@@ -45,6 +52,28 @@ namespace DH
         MTL::BlitCommandEncoder* blit = commandBuffer->blitCommandEncoder();
         encode(blit);
         blit->endEncoding();
+        commandBuffer->commit();
+        commandBuffer->waitUntilCompleted();
+        pool->release();
+    }
+
+    void MetalGPUContext::SubmitCompute(const std::function<void(CommandList&)>& record)
+    {
+        NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
+        MTL::CommandBuffer* commandBuffer = mQueue->commandBuffer();
+        MetalCommandList list;
+        list.Begin(commandBuffer, nullptr, nullptr);
+        try
+        {
+            record(list);
+            list.Finish();
+        }
+        catch (...)
+        {
+            list.Finish();
+            pool->release();
+            throw;
+        }
         commandBuffer->commit();
         commandBuffer->waitUntilCompleted();
         pool->release();

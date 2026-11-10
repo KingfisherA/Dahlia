@@ -135,6 +135,28 @@ namespace DH
         return view;
     }
 
+    VkImageView VulkanImage::GetStorageView(uint32_t mipLevel)
+    {
+        // 3D textures have a single mip level, so the full 3D view is the storage view
+        if (mImageType == VK_IMAGE_TYPE_3D)
+            return mView;
+        return GetAttachmentView(mipLevel, 0);
+    }
+
+    VkImageUsageFlags StorageUsageFlags(TextureUsage usage, VkFormat vkFormat)
+    {
+        if (!(usage & TextureUsage::Storage))
+            return 0;
+
+        VkFormatProperties props;
+        vkGetPhysicalDeviceFormatProperties(
+          GPUContext::Get<VulkanGPUContext>()->GetPhysicalDevice(), vkFormat, &props);
+        if (!(props.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT))
+            throw std::runtime_error(
+              "This Vulkan device cannot use the texture's format as a storage image");
+        return VK_IMAGE_USAGE_STORAGE_BIT;
+    }
+
     void VulkanImage::TransitionTo(VkCommandBuffer cmd, VkImageLayout layout)
     {
         if (mLayout == layout)
@@ -205,6 +227,7 @@ namespace DH
         if (usage & TextureUsage::RenderTarget)
             info.usage |= IsDepthFormat(format) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
                                                 : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        info.usage |= StorageUsageFlags(usage, vkFormat);
         if (ctx->SupportsLinearBlit(vkFormat))
             info.mipLevels =
               (uint32_t)std::floor(std::log2((double)std::max(dimensions.x, dimensions.y))) + 1;
@@ -358,6 +381,7 @@ namespace DH
         info.viewType = VK_IMAGE_VIEW_TYPE_3D;
         info.extent = { (uint32_t)dimensions.x, (uint32_t)dimensions.y, (uint32_t)dimensions.z };
         info.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        info.usage |= StorageUsageFlags(usage, ctx->ToTextureFormat(format));
         if (usage & TextureUsage::RenderTarget)
         {
             if (!ctx->SupportsImageView2DOn3D())

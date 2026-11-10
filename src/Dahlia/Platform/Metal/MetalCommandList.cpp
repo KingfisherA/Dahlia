@@ -9,6 +9,7 @@
 #include "Dahlia/Platform/Metal/MetalBuffer.h"
 #include "Dahlia/Platform/Metal/MetalCommandList.h"
 #include "Dahlia/Platform/Metal/MetalCommon.h"
+#include "Dahlia/Platform/Metal/MetalComputePipeline.h"
 #include "Dahlia/Platform/Metal/MetalFramebuffer.h"
 #include "Dahlia/Platform/Metal/MetalGraphicsPipeline.h"
 #include "Dahlia/Platform/Metal/MetalShaderModule.h"
@@ -24,6 +25,30 @@ namespace DH
         mBackBuffer = backBuffer;
         mBackDepth = backDepth;
         mEncoder = nullptr;
+        mComputeEncoder = nullptr;
+        mComputePipeline = nullptr;
+        mComputeBindGroups.fill(nullptr);
+        mComputeBindGroupsDirty = false;
+        mComputePushConstantsDirty = false;
+    }
+
+    void MetalCommandList::Finish()
+    {
+        if (mEncoder != nullptr)
+            throw std::logic_error("Command list finished inside a render pass (missing EndRenderPass)");
+        EndComputeEncoder();
+    }
+
+    void MetalCommandList::EndComputeEncoder()
+    {
+        if (mComputeEncoder == nullptr)
+            return;
+        mComputeEncoder->endEncoding();
+        mComputeEncoder = nullptr;
+        // A new encoder starts with an empty argument table: rebind everything on the next dispatch
+        mComputePipelineDirty = true;
+        mComputeBindGroupsDirty = true;
+        mComputePushConstantsDirty = true;
     }
 
     void MetalCommandList::AssertInPass(const char* command) const
@@ -32,10 +57,25 @@ namespace DH
             throw std::logic_error(std::string(command) + " must be called inside a render pass");
     }
 
+    void MetalCommandList::AssertOutsidePass(const char* command) const
+    {
+        if (mEncoder != nullptr)
+            throw std::logic_error(std::string(command) + " must be called outside a render pass");
+    }
+
     void MetalCommandList::BeginRenderPass(const RenderPassDesc& desc)
     {
         if (mEncoder != nullptr)
             throw std::logic_error("BeginRenderPass called inside another render pass");
+        if (desc.target == nullptr && mBackBuffer == nullptr)
+            throw std::logic_error(
+              "This command list has no back buffer; render passes need a Framebuffer target");
+
+        EndComputeEncoder();
+        mComputePipeline = nullptr;
+        mComputeBindGroups.fill(nullptr);
+        mComputeBindGroupsDirty = false;
+        mComputePushConstantsDirty = false;
 
         // Autoreleased; lives until the frame's autorelease pool is drained
         mPassDesc = MTL::RenderPassDescriptor::renderPassDescriptor();
@@ -156,22 +196,50 @@ namespace DH
         mIndexOffset = offset;
     }
 
+    void MetalCommandList::BindPipeline(const ComputePipeline& pipeline)
+    {
+        AssertOutsidePass("BindPipeline(ComputePipeline)");
+        const auto& mtlPipeline = static_cast<const MetalComputePipeline&>(pipeline);
+        if (mComputePipeline == &mtlPipeline)
+            return;
+
+        mComputePipeline = &mtlPipeline;
+        mComputePipelineDirty = true;
+        mComputeBindGroupsDirty = true;
+        mComputePushConstantsDirty = true;
+    }
+
     void MetalCommandList::BindGroup(uint32_t set, const DH::BindGroup& group)
     {
-        AssertInPass("BindGroup");
         if (set >= MAX_BIND_GROUPS)
             throw std::out_of_range("Bind group set index out of range");
-        mBindGroups[set] = &group;
-        mBindGroupsDirty = true;
+        // Inside a pass: graphics state. Outside: compute state.
+        if (mEncoder != nullptr)
+        {
+            mBindGroups[set] = &group;
+            mBindGroupsDirty = true;
+        }
+        else
+        {
+            mComputeBindGroups[set] = &group;
+            mComputeBindGroupsDirty = true;
+        }
     }
 
     void MetalCommandList::PushConstants(const void* data, uint32_t size)
     {
-        AssertInPass("PushConstants");
         if (size > MAX_PUSH_CONSTANT_SIZE)
             throw std::out_of_range("Push constants exceed MAX_PUSH_CONSTANT_SIZE");
-        std::memcpy(mPushConstantData.data(), data, size);
-        mPushConstantsDirty = true;
+        if (mEncoder != nullptr)
+        {
+            std::memcpy(mPushConstantData.data(), data, size);
+            mPushConstantsDirty = true;
+        }
+        else
+        {
+            std::memcpy(mComputePushConstantData.data(), data, size);
+            mComputePushConstantsDirty = true;
+        }
     }
 
     void MetalCommandList::FlushDrawState()
@@ -199,7 +267,7 @@ namespace DH
                             continue;
                         const bool isVertex = module == &vertex;
 
-                        if (slot->type == ShaderResourceType::UniformBuffer && entry.buffer)
+                        if (IsBufferResource(slot->type) && entry.buffer)
                         {
                             MTL::Buffer* buffer = static_cast<const MetalBuffer&>(*entry.buffer).GetMetalBuffer();
                             if (isVertex)
@@ -278,5 +346,89 @@ namespace DH
                                         instanceCount,
                                         vertexOffset,
                                         firstInstance);
+    }
+
+    void MetalCommandList::FlushComputeState()
+    {
+        if (mComputePipeline == nullptr)
+            throw std::logic_error("Dispatch called without a bound compute pipeline");
+
+        const MetalShaderModule& module = mComputePipeline->GetComputeModule();
+
+        if (mComputePipelineDirty)
+        {
+            mComputeEncoder->setComputePipelineState(mComputePipeline->GetPipelineState());
+            mComputePipelineDirty = false;
+        }
+
+        if (mComputeBindGroupsDirty)
+        {
+            for (uint32_t set = 0; set < MAX_BIND_GROUPS; set++)
+            {
+                const DH::BindGroup* group = mComputeBindGroups[set];
+                if (group == nullptr)
+                    continue;
+
+                for (const BindGroupEntry& entry : group->GetEntries())
+                {
+                    const MetalShaderModule::ArgumentSlot* slot = module.FindSlot(set, entry.binding);
+                    if (slot == nullptr)
+                        continue;
+
+                    if (IsBufferResource(slot->type) && entry.buffer)
+                    {
+                        mComputeEncoder->setBuffer(
+                          static_cast<const MetalBuffer&>(*entry.buffer).GetMetalBuffer(),
+                          entry.offset,
+                          slot->index);
+                    }
+                    else if (IsStorageImageResource(slot->type) && entry.texture)
+                    {
+                        mComputeEncoder->setTexture(
+                          AsMetalTexture(*entry.texture).GetMipView(entry.mipLevel), slot->index);
+                    }
+                    else if (IsTextureResource(slot->type) && entry.texture)
+                    {
+                        mComputeEncoder->setTexture(AsMetalTexture(*entry.texture).GetMetalTexture(),
+                                                    slot->index);
+                        mComputeEncoder->setSamplerState(
+                          static_cast<const MetalSampler&>(*entry.sampler).GetSamplerState(),
+                          slot->index);
+                    }
+                }
+            }
+            mComputeBindGroupsDirty = false;
+        }
+
+        // Padded to the MSL struct alignment, as in FlushDrawState
+        const uint32_t pushSize =
+          std::min((mComputePipeline->GetDesc().pushConstantSize + 15u) & ~15u, MAX_PUSH_CONSTANT_SIZE);
+        if (mComputePushConstantsDirty && pushSize > 0 && module.UsesPushConstants())
+        {
+            mComputeEncoder->setBytes(mComputePushConstantData.data(),
+                                      pushSize,
+                                      MetalShaderModule::PUSH_CONSTANT_BUFFER_INDEX);
+            mComputePushConstantsDirty = false;
+        }
+    }
+
+    void MetalCommandList::Dispatch(uint32_t groupsX, uint32_t groupsY, uint32_t groupsZ)
+    {
+        AssertOutsidePass("Dispatch");
+        if (mComputePipeline == nullptr)
+            throw std::logic_error("Dispatch called without a bound compute pipeline");
+
+        if (mComputeEncoder == nullptr)
+        {
+            mComputeEncoder = mCommandBuffer->computeCommandEncoder();
+            mComputePipelineDirty = true;
+            mComputeBindGroupsDirty = true;
+            mComputePushConstantsDirty = true;
+        }
+        FlushComputeState();
+
+        const glm::uvec3 size = mComputePipeline->GetWorkgroupSize();
+        mComputeEncoder->dispatchThreadgroups(MTL::Size::Make(groupsX, groupsY, groupsZ),
+                                              MTL::Size::Make(size.x, size.y, size.z));
     }
 }

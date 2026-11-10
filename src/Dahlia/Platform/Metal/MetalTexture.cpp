@@ -21,6 +21,8 @@ namespace DH
         MTL::TextureUsage mtlUsage = MTL::TextureUsageShaderRead;
         if (usage & TextureUsage::RenderTarget)
             mtlUsage |= MTL::TextureUsageRenderTarget;
+        if (usage & TextureUsage::Storage)
+            mtlUsage |= MTL::TextureUsageShaderWrite;
         return mtlUsage;
     }
 
@@ -48,8 +50,31 @@ namespace DH
 
     MetalTextureBase::~MetalTextureBase()
     {
+        for (MTL::Texture* view : mMipViews)
+        {
+            if (view != nullptr)
+                view->release();
+        }
         if (mTexture != nullptr)
             mTexture->release();
+    }
+
+    MTL::Texture* MetalTextureBase::GetMipView(uint32_t mipLevel) const
+    {
+        if (mTexture->mipmapLevelCount() <= 1)
+            return mTexture;
+
+        if (mMipViews.size() <= mipLevel)
+            mMipViews.resize(mipLevel + 1, nullptr);
+        if (mMipViews[mipLevel] == nullptr)
+        {
+            // Same pixel format, so no MTLTextureUsagePixelFormatView is needed
+            mMipViews[mipLevel] = mTexture->newTextureView(mTexture->pixelFormat(),
+                                                           mTexture->textureType(),
+                                                           NS::Range::Make(mipLevel, 1),
+                                                           NS::Range::Make(0, 1));
+        }
+        return mMipViews[mipLevel];
     }
 
     //

@@ -56,7 +56,7 @@ namespace DH
         }
         CreateRenderFinishedSemaphores();
 
-        mCommandList = umake<VulkanCommandList>(*this);
+        mCommandList = umake<VulkanCommandList>(this);
 
         GLFWDisplayBase::Show();
     }

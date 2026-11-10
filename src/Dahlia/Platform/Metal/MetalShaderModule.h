@@ -19,14 +19,18 @@ namespace DH
     //
     // Argument table layout for each stage:
     //   buffer  0                  push constants (setVertexBytes / setFragmentBytes)
-    //   buffer  1..                uniform buffers, in (set, binding) order
+    //   buffer  1..                uniform and storage buffers, in (set, binding) order
     //   buffer  VERTEX_BUFFER_BASE+n  vertex buffer binding n (vertex stage)
-    //   texture/sampler 0..        combined image samplers, in (set, binding) order
+    // Compute shaders have no vertex buffers, so their buffers may use indices up to
+    // MAX_BUFFER_INDEX.
+    //   texture/sampler 0..        combined image samplers and storage images (texture only), in
+    //                              (set, binding) order
     class DH_API MetalShaderModule : public ShaderModule
     {
       public:
         static constexpr uint32_t PUSH_CONSTANT_BUFFER_INDEX = 0;
         static constexpr uint32_t VERTEX_BUFFER_BASE = 16;
+        static constexpr uint32_t MAX_BUFFER_INDEX = 31;
 
         struct ArgumentSlot
         {

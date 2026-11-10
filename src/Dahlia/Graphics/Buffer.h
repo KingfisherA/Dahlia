@@ -12,7 +12,8 @@ namespace DH
     {
         Vertex = 1 << 0,
         Index = 1 << 1,
-        Uniform = 1 << 2
+        Uniform = 1 << 2,
+        Storage = 1 << 3 // Shader storage buffer (compute). Vulkan and Metal only
     };
 
     constexpr BufferUsage operator|(BufferUsage a, BufferUsage b) noexcept

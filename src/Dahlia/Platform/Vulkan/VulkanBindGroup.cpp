@@ -8,8 +8,18 @@ namespace DH
 {
     static VkDescriptorType ToDescriptorType(ShaderResourceType type)
     {
-        return type == ShaderResourceType::UniformBuffer ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
-                                                         : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        switch (type)
+        {
+            case ShaderResourceType::UniformBuffer:
+                return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            case ShaderResourceType::StorageBuffer:
+                return VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            case ShaderResourceType::StorageImage:
+            case ShaderResourceType::StorageImage3D:
+                return VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+            default:
+                return VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        }
     }
 
     static VkShaderStageFlags ToStageFlags(ShaderStage stages)
@@ -19,6 +29,8 @@ namespace DH
             flags |= VK_SHADER_STAGE_VERTEX_BIT;
         if (stages & ShaderStage::Fragment)
             flags |= VK_SHADER_STAGE_FRAGMENT_BIT;
+        if (stages & ShaderStage::Compute)
+            flags |= VK_SHADER_STAGE_COMPUTE_BIT;
         return flags;
     }
 
@@ -82,14 +94,29 @@ namespace DH
             write.dstBinding = entry.binding;
             write.descriptorCount = 1;
 
+            ShaderResourceType type = ShaderResourceType::UniformBuffer;
+            for (const BindGroupLayoutEntry& layoutEntry : layout->GetEntries())
+            {
+                if (layoutEntry.binding == entry.binding)
+                    type = layoutEntry.type;
+            }
+
             if (entry.buffer)
             {
                 const auto& buffer = static_cast<const VulkanBuffer&>(*entry.buffer);
                 bufferInfos.push_back({ buffer.GetBuffer(),
                                         entry.offset,
                                         entry.size != 0 ? entry.size : VK_WHOLE_SIZE });
-                write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+                write.descriptorType = ToDescriptorType(type);
                 write.pBufferInfo = &bufferInfos.back();
+            }
+            else if (IsStorageImageResource(type))
+            {
+                VulkanImage& texture = AsVulkanImage(*entry.texture);
+                imageInfos.push_back(
+                  { VK_NULL_HANDLE, texture.GetStorageView(entry.mipLevel), VK_IMAGE_LAYOUT_GENERAL });
+                write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+                write.pImageInfo = &imageInfos.back();
             }
             else
             {
@@ -115,5 +142,34 @@ namespace DH
                            pool = ctx->GetDescriptorPool(),
                            set = mSet,
                            entries = mEntries]() { vkFreeDescriptorSets(device, pool, 1, &set); });
+    }
+
+    VkPipelineLayout CreateVulkanPipelineLayout(const std::vector<sRef<BindGroupLayout>>& layouts,
+                                                uint32_t pushConstantSize,
+                                                VkShaderStageFlags pushConstantStages)
+    {
+        std::vector<VkDescriptorSetLayout> setLayouts;
+        for (const sRef<BindGroupLayout>& layout : layouts)
+        {
+            if (!layout)
+                throw std::invalid_argument("Vulkan pipelines cannot have empty bind group layouts");
+            setLayouts.push_back(static_cast<const VulkanBindGroupLayout&>(*layout).GetLayout());
+        }
+
+        VkPushConstantRange pushRange{ pushConstantStages, 0, pushConstantSize };
+        VkPipelineLayoutCreateInfo layoutInfo{};
+        layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+        layoutInfo.setLayoutCount = (uint32_t)setLayouts.size();
+        layoutInfo.pSetLayouts = setLayouts.data();
+        layoutInfo.pushConstantRangeCount = pushConstantSize > 0 ? 1 : 0;
+        layoutInfo.pPushConstantRanges = &pushRange;
+
+        VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
+        DH_VK_CHECK(vkCreatePipelineLayout(GPUContext::Get<VulkanGPUContext>()->GetDevice(),
+                                           &layoutInfo,
+                                           nullptr,
+                                           &pipelineLayout),
+                    "vkCreatePipelineLayout");
+        return pipelineLayout;
     }
 }

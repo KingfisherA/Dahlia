@@ -15,6 +15,12 @@ namespace DH
 {
     GPUContext* GPUContext::sCurrentContext = nullptr;
 
+    void ThrowComputeUnsupported()
+    {
+        throw std::runtime_error(
+          "Compute shaders are not supported on OpenGL; use the Vulkan or Metal backend");
+    }
+
     GPUContext::GPUContext()
     {
         if (glfwInit() != GLFW_TRUE)

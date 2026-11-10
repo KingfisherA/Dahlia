@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "Dahlia/Dahlia-API.h"
 #include "Dahlia/Graphics/Texture.h"
 
@@ -16,12 +18,16 @@ namespace DH
     {
       public:
         [[nodiscard]] MTL::Texture* GetMetalTexture() const { return mTexture; }
+        // Texture view of a single mip level, for binding as a storage image. The base texture
+        // itself when it has only one level. Created on first use and released with the texture.
+        [[nodiscard]] MTL::Texture* GetMipView(uint32_t mipLevel) const;
 
       protected:
         MetalTextureBase() = default;
         ~MetalTextureBase();
 
         MTL::Texture* mTexture = nullptr;
+        mutable std::vector<MTL::Texture*> mMipViews; // Indexed by mip level, null until used
     };
 
     // The Metal part of any texture created by the Metal backend

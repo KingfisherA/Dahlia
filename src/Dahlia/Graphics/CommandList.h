@@ -11,6 +11,7 @@ namespace DH
 {
     class Buffer;
     class BindGroup;
+    class ComputePipeline;
     class Framebuffer;
     class GraphicsPipeline;
 
@@ -27,13 +28,21 @@ namespace DH
         uint32_t clearStencil = 0;
     };
 
-    // Records rendering commands for one frame. Obtained from Display::BeginFrame.
-    //   OpenGL: executes each call immediately on the context (nothing is recorded)
+    // Records rendering and compute commands. Obtained from Display::BeginFrame, or passed to the
+    // callback of GPUContext::SubmitCompute.
+    //   OpenGL: executes each call immediately on the context (nothing is recorded); no compute
     //   Vulkan: records into the frame's VkCommandBuffer (dynamic rendering)
-    //   Metal:  MTLCommandBuffer, one MTLRenderCommandEncoder per render pass
+    //   Metal:  MTLCommandBuffer, one MTLRenderCommandEncoder per render pass and a
+    //           MTLComputeCommandEncoder for each run of dispatches between passes
     //
     // All draw state (pipeline, vertex/index buffers, bind groups, push constants) must be set
     // inside a render pass and is reset when the pass ends.
+    //
+    // Compute (Vulkan and Metal only; throws on OpenGL) is recorded outside render passes:
+    // BindPipeline(ComputePipeline), then BindGroup / PushConstants, which target the compute
+    // state when called outside a pass, then Dispatch. Compute state is reset when a render pass
+    // begins. Synchronisation is automatic: draws and dispatches recorded after a Dispatch see its
+    // writes, a Dispatch waits for earlier draws and dispatches, and Buffer::Read sees the results.
     class DH_API CommandList
     {
       public:
@@ -48,6 +57,8 @@ namespace DH
         virtual void SetScissor(const glm::ivec4& scissor) = 0;
 
         virtual void BindPipeline(const GraphicsPipeline& pipeline) = 0;
+        // Outside a render pass only
+        virtual void BindPipeline(const ComputePipeline& pipeline) = 0;
         virtual void BindVertexBuffer(uint32_t binding, const Buffer& buffer, size_t offset = 0) = 0;
         virtual void BindIndexBuffer(const Buffer& buffer, IndexType type, size_t offset = 0) = 0;
         virtual void BindGroup(uint32_t set, const DH::BindGroup& group) = 0;
@@ -63,6 +74,10 @@ namespace DH
                                  uint32_t firstIndex = 0,
                                  int32_t vertexOffset = 0,
                                  uint32_t firstInstance = 0) = 0;
+
+        // Runs groupsX * groupsY * groupsZ workgroups of the bound compute pipeline (each of
+        // ComputePipeline::GetWorkgroupSize invocations). Outside a render pass only.
+        virtual void Dispatch(uint32_t groupsX, uint32_t groupsY = 1, uint32_t groupsZ = 1) = 0;
 
         template<typename T>
         void PushConstants(const T& data)

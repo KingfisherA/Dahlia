@@ -18,7 +18,10 @@ namespace DH
     // `layout(set = N, binding = ...)` set in the shader.
     //   OpenGL: a list of uniform block / texture unit bindings applied at draw time
     //   Vulkan: VkDescriptorSetLayout + VkDescriptorSet
-    //   Metal:  buffer/texture/sampler argument indices set on the render encoder
+    //   Metal:  buffer/texture/sampler argument indices set on the render/compute encoder
+    //
+    // Storage buffers, storage images and the Compute stage are Vulkan and Metal only (OpenGL
+    // throws). Storage images may only be used from the Compute stage.
     struct DH_API BindGroupLayoutEntry
     {
         uint32_t binding = 0;
@@ -48,14 +51,17 @@ namespace DH
     {
         uint32_t binding = 0;
 
-        // UniformBuffer
+        // UniformBuffer or StorageBuffer
         sRef<Buffer> buffer;
         size_t offset = 0;
         size_t size = 0; // 0 means the whole buffer from offset
 
-        // CombinedTextureSampler (a Texture2D) or CombinedTextureSampler3D (a Texture3D)
+        // CombinedTextureSampler (a Texture2D) or CombinedTextureSampler3D (a Texture3D), or a
+        // StorageImage / StorageImage3D (no sampler)
         sRef<Texture> texture;
         sRef<Sampler> sampler;
+        // StorageImage: the mip level the shader reads and writes
+        uint32_t mipLevel = 0;
 
         static BindGroupEntry UniformBuffer(uint32_t binding,
                                             const sRef<Buffer>& buffer,
@@ -67,6 +73,27 @@ namespace DH
             entry.buffer = buffer;
             entry.offset = offset;
             entry.size = size;
+            return entry;
+        }
+
+        // `offset` must be a multiple of GPULimits::minStorageBufferOffsetAlignment
+        static BindGroupEntry StorageBuffer(uint32_t binding,
+                                            const sRef<Buffer>& buffer,
+                                            size_t offset = 0,
+                                            size_t size = 0)
+        {
+            return UniformBuffer(binding, buffer, offset, size);
+        }
+
+        // `texture` needs TextureUsage::Storage. Compute shaders only.
+        static BindGroupEntry StorageImage(uint32_t binding,
+                                           const sRef<Texture>& texture,
+                                           uint32_t mipLevel = 0)
+        {
+            BindGroupEntry entry;
+            entry.binding = binding;
+            entry.texture = texture;
+            entry.mipLevel = mipLevel;
             return entry;
         }
 

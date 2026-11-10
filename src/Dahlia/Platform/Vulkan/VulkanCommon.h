@@ -252,6 +252,8 @@ namespace DH::VK
                 return VK_ACCESS_TRANSFER_READ_BIT;
             case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
                 return VK_ACCESS_TRANSFER_WRITE_BIT;
+            case VK_IMAGE_LAYOUT_GENERAL: // Storage images
+                return VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
             default: // UNDEFINED, PRESENT_SRC: no access to wait on or make available
                 return 0;
         }

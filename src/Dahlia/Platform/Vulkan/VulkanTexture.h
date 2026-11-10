@@ -27,6 +27,8 @@ namespace DH
         // 2D view of one mip level and layer (depth slice for 3D images) for use as a render pass
         // attachment. Created on first use and destroyed with the image.
         [[nodiscard]] VkImageView GetAttachmentView(uint32_t mipLevel, uint32_t layer);
+        // View of one mip level (every slice of a 3D image) for use as a storage image
+        [[nodiscard]] VkImageView GetStorageView(uint32_t mipLevel);
 
         // Layout tracked on the CPU in recording order. Every subresource shares one layout.
         [[nodiscard]] VkImageLayout GetLayout() const { return mLayout; }
@@ -62,6 +64,10 @@ namespace DH
 
         std::unordered_map<uint64_t, VkImageView> mAttachmentViews; // Key: mip << 32 | layer
     };
+
+    // Image usage flags for a texture's TextureUsage::Storage bit. Throws if the device cannot use
+    // `vkFormat` as a storage image.
+    [[nodiscard]] VkImageUsageFlags StorageUsageFlags(TextureUsage usage, VkFormat vkFormat);
 
     // The Vulkan part of any texture created by the Vulkan backend
     [[nodiscard]] DH_API VulkanImage& AsVulkanImage(Texture& texture);

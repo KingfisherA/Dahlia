@@ -6,6 +6,7 @@
 #include "Dahlia/Platform/Vulkan/VulkanBuffer.h"
 #include "Dahlia/Platform/Vulkan/VulkanCommandList.h"
 #include "Dahlia/Platform/Vulkan/VulkanCommon.h"
+#include "Dahlia/Platform/Vulkan/VulkanComputePipeline.h"
 #include "Dahlia/Platform/Vulkan/VulkanDisplay.h"
 #include "Dahlia/Platform/Vulkan/VulkanFramebuffer.h"
 #include "Dahlia/Platform/Vulkan/VulkanGraphicsPipeline.h"
@@ -14,7 +15,28 @@
 
 namespace DH
 {
-    VulkanCommandList::VulkanCommandList(VulkanDisplay& display)
+    namespace
+    {
+        void RecordMemoryBarrier(VkCommandBuffer cmd,
+                           VkPipelineStageFlags srcStages,
+                           VkAccessFlags srcAccess,
+                           VkPipelineStageFlags dstStages,
+                           VkAccessFlags dstAccess)
+        {
+            VkMemoryBarrier barrier{};
+            barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+            barrier.srcAccessMask = srcAccess;
+            barrier.dstAccessMask = dstAccess;
+            vkCmdPipelineBarrier(
+              cmd, srcStages, dstStages, 0, 1, &barrier, 0, nullptr, 0, nullptr);
+        }
+
+        constexpr VkPipelineStageFlags GRAPHICS_RESOURCE_STAGES =
+          VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
+          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    }
+
+    VulkanCommandList::VulkanCommandList(VulkanDisplay* display)
       : mDisplay(display)
     {
     }
@@ -23,12 +45,28 @@ namespace DH
     {
         mCmd = cmd;
         mInPass = false;
+        mPipeline = nullptr;
+        mGraphics.Reset();
+        mComputePipeline = nullptr;
+        mCompute.Reset();
+    }
+
+    void VulkanCommandList::End()
+    {
+        if (mInPass)
+            throw std::logic_error("Command list ended inside a render pass (missing EndRenderPass)");
     }
 
     void VulkanCommandList::AssertInPass(const char* command) const
     {
         if (!mInPass)
             throw std::logic_error(std::string(command) + " must be called inside a render pass");
+    }
+
+    void VulkanCommandList::AssertOutsidePass(const char* command) const
+    {
+        if (mInPass)
+            throw std::logic_error(std::string(command) + " must be called outside a render pass");
     }
 
     void VulkanCommandList::BeginRenderPass(const RenderPassDesc& desc)
@@ -83,8 +121,11 @@ namespace DH
         }
         else
         {
-            VulkanSwapChain& swapChain = mDisplay.GetSwapChain();
-            const uint32_t image = mDisplay.GetCurrentImageIndex();
+            if (mDisplay == nullptr)
+                throw std::logic_error(
+                  "This command list has no back buffer; render passes need a Framebuffer target");
+            VulkanSwapChain& swapChain = mDisplay->GetSwapChain();
+            const uint32_t image = mDisplay->GetCurrentImageIndex();
             mTargetExtent = swapChain.GetExtent();
 
             VkImageLayout& layout = swapChain.ImageLayout(image);
@@ -111,8 +152,9 @@ namespace DH
 
         mInPass = true;
         mPipeline = nullptr;
-        mBindGroups.fill(nullptr);
-        mBindGroupsDirty = false;
+        mGraphics.Reset();
+        mComputePipeline = nullptr;
+        mCompute.Reset();
 
         SetViewport({ 0.0f, 0.0f, (float)mTargetExtent.width, (float)mTargetExtent.height });
         SetScissor({ 0, 0, (int)mTargetExtent.width, (int)mTargetExtent.height });
@@ -154,8 +196,21 @@ namespace DH
 
         mPipeline = &vkPipeline;
         vkCmdBindPipeline(mCmd, VK_PIPELINE_BIND_POINT_GRAPHICS, vkPipeline.GetPipeline());
-        mBindGroupsDirty = true;
-        mPushConstantsDirty = true;
+        mGraphics.bindGroupsDirty = true;
+        mGraphics.pushConstantsDirty = true;
+    }
+
+    void VulkanCommandList::BindPipeline(const ComputePipeline& pipeline)
+    {
+        AssertOutsidePass("BindPipeline(ComputePipeline)");
+        const auto& vkPipeline = static_cast<const VulkanComputePipeline&>(pipeline);
+        if (mComputePipeline == &vkPipeline)
+            return;
+
+        mComputePipeline = &vkPipeline;
+        vkCmdBindPipeline(mCmd, VK_PIPELINE_BIND_POINT_COMPUTE, vkPipeline.GetPipeline());
+        mCompute.bindGroupsDirty = true;
+        mCompute.pushConstantsDirty = true;
     }
 
     void VulkanCommandList::BindVertexBuffer(uint32_t binding, const Buffer& buffer, size_t offset)
@@ -175,21 +230,50 @@ namespace DH
 
     void VulkanCommandList::BindGroup(uint32_t set, const DH::BindGroup& group)
     {
-        AssertInPass("BindGroup");
         if (set >= MAX_BIND_GROUPS)
             throw std::out_of_range("Bind group set index out of range");
-        mBindGroups[set] = &group;
-        mBindGroupsDirty = true;
+        // Inside a pass: graphics state. Outside: compute state.
+        BoundState& state = mInPass ? mGraphics : mCompute;
+        state.bindGroups[set] = &group;
+        state.bindGroupsDirty = true;
     }
 
     void VulkanCommandList::PushConstants(const void* data, uint32_t size)
     {
-        AssertInPass("PushConstants");
         if (size > MAX_PUSH_CONSTANT_SIZE)
             throw std::out_of_range("Push constants exceed MAX_PUSH_CONSTANT_SIZE");
-        // Applied at draw time so it works before or after BindPipeline, as in OpenGL
-        std::memcpy(mPushConstantData.data(), data, size);
-        mPushConstantsDirty = true;
+        // Applied at draw/dispatch time so it works before or after BindPipeline, as in OpenGL
+        BoundState& state = mInPass ? mGraphics : mCompute;
+        std::memcpy(state.pushConstantData.data(), data, size);
+        state.pushConstantsDirty = true;
+    }
+
+    void VulkanCommandList::FlushBoundState(BoundState& state,
+                                            VkPipelineBindPoint bindPoint,
+                                            VkPipelineLayout layout,
+                                            uint32_t setCount,
+                                            uint32_t pushConstantSize,
+                                            VkShaderStageFlags pushConstantStages)
+    {
+        if (state.bindGroupsDirty)
+        {
+            for (uint32_t set = 0; set < setCount; set++)
+            {
+                if (state.bindGroups[set] == nullptr)
+                    continue;
+                const VkDescriptorSet descriptorSet =
+                  static_cast<const VulkanBindGroup*>(state.bindGroups[set])->GetSet();
+                vkCmdBindDescriptorSets(mCmd, bindPoint, layout, set, 1, &descriptorSet, 0, nullptr);
+            }
+            state.bindGroupsDirty = false;
+        }
+
+        if (state.pushConstantsDirty && pushConstantSize > 0)
+        {
+            vkCmdPushConstants(
+              mCmd, layout, pushConstantStages, 0, pushConstantSize, state.pushConstantData.data());
+            state.pushConstantsDirty = false;
+        }
     }
 
     void VulkanCommandList::FlushDrawState()
@@ -198,37 +282,78 @@ namespace DH
             throw std::logic_error("Draw called without a bound pipeline");
 
         const GraphicsPipelineDesc& desc = mPipeline->GetDesc();
-        if (mBindGroupsDirty)
-        {
-            const uint32_t setCount = (uint32_t)desc.bindGroupLayouts.size();
-            for (uint32_t set = 0; set < setCount; set++)
-            {
-                if (mBindGroups[set] == nullptr)
-                    continue;
-                const VkDescriptorSet descriptorSet =
-                  static_cast<const VulkanBindGroup*>(mBindGroups[set])->GetSet();
-                vkCmdBindDescriptorSets(mCmd,
-                                        VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                        mPipeline->GetLayout(),
-                                        set,
-                                        1,
-                                        &descriptorSet,
-                                        0,
-                                        nullptr);
-            }
-            mBindGroupsDirty = false;
-        }
+        FlushBoundState(mGraphics,
+                        VK_PIPELINE_BIND_POINT_GRAPHICS,
+                        mPipeline->GetLayout(),
+                        (uint32_t)desc.bindGroupLayouts.size(),
+                        desc.pushConstantSize,
+                        VulkanGraphicsPipeline::PUSH_CONSTANT_STAGES);
+    }
 
-        if (mPushConstantsDirty && desc.pushConstantSize > 0)
+    void VulkanCommandList::FlushComputeState()
+    {
+        if (mComputePipeline == nullptr)
+            throw std::logic_error("Dispatch called without a bound compute pipeline");
+
+        const ComputePipelineDesc& desc = mComputePipeline->GetDesc();
+        FlushBoundState(mCompute,
+                        VK_PIPELINE_BIND_POINT_COMPUTE,
+                        mComputePipeline->GetLayout(),
+                        (uint32_t)desc.bindGroupLayouts.size(),
+                        desc.pushConstantSize,
+                        VulkanComputePipeline::PUSH_CONSTANT_STAGES);
+    }
+
+    void VulkanCommandList::TransitionStorageImages(VkImageLayout layout)
+    {
+        const uint32_t setCount = (uint32_t)mComputePipeline->GetDesc().bindGroupLayouts.size();
+        for (uint32_t set = 0; set < setCount; set++)
         {
-            vkCmdPushConstants(mCmd,
-                               mPipeline->GetLayout(),
-                               VulkanGraphicsPipeline::PUSH_CONSTANT_STAGES,
-                               0,
-                               desc.pushConstantSize,
-                               mPushConstantData.data());
-            mPushConstantsDirty = false;
+            const DH::BindGroup* group = mCompute.bindGroups[set];
+            if (group == nullptr)
+                continue;
+            const std::vector<BindGroupLayoutEntry>& layoutEntries = group->GetLayout()->GetEntries();
+            for (const BindGroupEntry& entry : group->GetEntries())
+            {
+                for (const BindGroupLayoutEntry& layoutEntry : layoutEntries)
+                {
+                    if (layoutEntry.binding == entry.binding && IsStorageImageResource(layoutEntry.type))
+                        AsVulkanImage(*entry.texture).TransitionTo(mCmd, layout);
+                }
+            }
         }
+    }
+
+    void VulkanCommandList::Dispatch(uint32_t groupsX, uint32_t groupsY, uint32_t groupsZ)
+    {
+        AssertOutsidePass("Dispatch");
+        FlushComputeState();
+        // Layout transitions are full barriers (all commands), so they also order the images
+        // against earlier and later reads/writes
+        TransitionStorageImages(VK_IMAGE_LAYOUT_GENERAL);
+
+        // Earlier draws may read (WAR) what this dispatch writes, and earlier dispatches may
+        // have written what it reads or writes
+        RecordMemoryBarrier(mCmd,
+                      GRAPHICS_RESOURCE_STAGES | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                      VK_ACCESS_SHADER_WRITE_BIT,
+                      VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                      VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+
+        vkCmdDispatch(mCmd, groupsX, groupsY, groupsZ);
+
+        // Make the writes visible to later draws (as vertex/index/uniform/storage data), later
+        // dispatches and Buffer::Read
+        RecordMemoryBarrier(mCmd,
+                      VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                      VK_ACCESS_SHADER_WRITE_BIT,
+                      GRAPHICS_RESOURCE_STAGES | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+                        VK_PIPELINE_STAGE_HOST_BIT,
+                      VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT |
+                        VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_SHADER_READ_BIT |
+                        VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_HOST_READ_BIT);
+
+        TransitionStorageImages(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     }
 
     void VulkanCommandList::Draw(uint32_t vertexCount,

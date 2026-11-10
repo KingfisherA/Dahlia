@@ -1,6 +1,7 @@
 #include <stdexcept>
 
 #include "Dahlia/Graphics/BindGroup.h"
+#include "Dahlia/Graphics/Buffer.h"
 #include "Dahlia/Graphics/Texture.h"
 #include "Dahlia/Platform/GPUContext.h"
 #ifdef DH_VULKAN_ENABLED
@@ -56,16 +57,49 @@ namespace DH
                                             std::to_string(entry.binding) +
                                             " is not in the layout");
 
-            const bool isBuffer = layoutEntry->type == ShaderResourceType::UniformBuffer;
-            if (isBuffer ? entry.buffer == nullptr : (entry.texture == nullptr || entry.sampler == nullptr))
+            const bool isBuffer = IsBufferResource(layoutEntry->type);
+            const bool isStorageImage = IsStorageImageResource(layoutEntry->type);
+            const bool provided = isBuffer         ? entry.buffer != nullptr
+                                  : isStorageImage ? entry.texture != nullptr
+                                                   : entry.texture != nullptr && entry.sampler != nullptr;
+            if (!provided)
                 throw std::invalid_argument("BindGroup entry binding " +
                                             std::to_string(entry.binding) +
                                             " does not provide the resource its layout requires");
 
+            if (layoutEntry->type == ShaderResourceType::StorageBuffer)
+            {
+                if (!(entry.buffer->GetDesc().usage & BufferUsage::Storage))
+                    throw std::invalid_argument("BindGroup entry binding " +
+                                                std::to_string(entry.binding) +
+                                                " is a storage buffer but its Buffer was not "
+                                                "created with BufferUsage::Storage");
+                const uint32_t alignment = GPUContext::Get()->GetLimits().minStorageBufferOffsetAlignment;
+                if (alignment > 1 && entry.offset % alignment != 0)
+                    throw std::invalid_argument("BindGroup entry binding " +
+                                                std::to_string(entry.binding) +
+                                                " offset is not a multiple of "
+                                                "GPULimits::minStorageBufferOffsetAlignment");
+            }
+
+            if (isStorageImage)
+            {
+                if (!(entry.texture->GetUsage() & TextureUsage::Storage))
+                    throw std::invalid_argument("BindGroup entry binding " +
+                                                std::to_string(entry.binding) +
+                                                " is a storage image but its texture was not "
+                                                "created with TextureUsage::Storage");
+                if (entry.mipLevel >= entry.texture->GetMipLevelCount())
+                    throw std::invalid_argument("BindGroup entry binding " +
+                                                std::to_string(entry.binding) +
+                                                " mipLevel is out of range");
+            }
+
             if (!isBuffer)
             {
                 const TextureType expected =
-                  layoutEntry->type == ShaderResourceType::CombinedTextureSampler3D
+                  layoutEntry->type == ShaderResourceType::CombinedTextureSampler3D ||
+                      layoutEntry->type == ShaderResourceType::StorageImage3D
                     ? TextureType::Texture3D
                     : TextureType::Texture2D;
                 if (entry.texture->GetType() != expected)
@@ -78,9 +112,23 @@ namespace DH
 
     sRef<BindGroupLayout> BindGroupLayout::Create(const std::vector<BindGroupLayoutEntry>& entries)
     {
+        for (const BindGroupLayoutEntry& entry : entries)
+        {
+            if (IsStorageImageResource(entry.type) && entry.stages != ShaderStage::Compute)
+                throw std::invalid_argument("Storage image bind group layout entries must use "
+                                            "ShaderStage::Compute only");
+        }
+
         switch (GPUContext::GetAPI())
         {
             case GraphicsAPI::OpenGL:
+                for (const BindGroupLayoutEntry& entry : entries)
+                {
+                    if (entry.type == ShaderResourceType::StorageBuffer ||
+                        IsStorageImageResource(entry.type) || (entry.stages & ShaderStage::Compute))
+                        ThrowComputeUnsupported();
+                }
+                return make<GenericBindGroupLayout>(entries);
             case GraphicsAPI::Metal:
                 return make<GenericBindGroupLayout>(entries);
 #ifdef DH_VULKAN_ENABLED

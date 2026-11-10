@@ -17,24 +17,8 @@ namespace DH
         auto* ctx = GPUContext::Get<VulkanGPUContext>();
         VkDevice device = ctx->GetDevice();
 
-        // Layout
-        std::vector<VkDescriptorSetLayout> setLayouts;
-        for (const sRef<BindGroupLayout>& layout : mDesc.bindGroupLayouts)
-        {
-            if (!layout)
-                throw std::invalid_argument("Vulkan pipelines cannot have empty bind group layouts");
-            setLayouts.push_back(static_cast<const VulkanBindGroupLayout&>(*layout).GetLayout());
-        }
-
-        VkPushConstantRange pushRange{ PUSH_CONSTANT_STAGES, 0, mDesc.pushConstantSize };
-        VkPipelineLayoutCreateInfo layoutInfo{};
-        layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-        layoutInfo.setLayoutCount = (uint32_t)setLayouts.size();
-        layoutInfo.pSetLayouts = setLayouts.data();
-        layoutInfo.pushConstantRangeCount = mDesc.pushConstantSize > 0 ? 1 : 0;
-        layoutInfo.pPushConstantRanges = &pushRange;
-        DH_VK_CHECK(vkCreatePipelineLayout(device, &layoutInfo, nullptr, &mLayout),
-                    "vkCreatePipelineLayout");
+        mLayout = CreateVulkanPipelineLayout(
+          mDesc.bindGroupLayouts, mDesc.pushConstantSize, PUSH_CONSTANT_STAGES);
 
         // Shaders
         const std::array<VkPipelineShaderStageCreateInfo, 2> stages = {

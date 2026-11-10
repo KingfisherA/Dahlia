@@ -33,6 +33,7 @@ namespace DH
 
         // Waits for the most recently committed command buffer (and so all earlier ones)
         void WaitIdle() override;
+        void SubmitCompute(const std::function<void(CommandList&)>& record) override;
 
         std::string GetVersionStr() override;
         std::string GetVendorStr() override;

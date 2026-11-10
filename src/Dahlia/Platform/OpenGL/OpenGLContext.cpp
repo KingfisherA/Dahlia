@@ -51,6 +51,11 @@ namespace DH
         glFinish();
     }
 
+    void OpenGLContext::SubmitCompute(const std::function<void(CommandList&)>& /*record*/)
+    {
+        ThrowComputeUnsupported();
+    }
+
     std::string OpenGLContext::GetVersionStr()
     {
         return { (const char*)glGetString(GL_VERSION) };

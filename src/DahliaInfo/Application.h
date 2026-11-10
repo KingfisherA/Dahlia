@@ -13,8 +13,10 @@
 namespace DH {
     class BindGroup;
     class Buffer;
+    class ComputePipeline;
     class GraphicsPipeline;
     class GPUMesh;
+    class Texture2D;
 }
 
 namespace DH::InfoApplication {
@@ -44,6 +46,15 @@ namespace DH::InfoApplication {
         void RenderCameraPanel();
         void RenderSceneInformation();
 
+        // Compute self-test (Vulkan/Metal): fills a storage buffer with i * multiplier, once with
+        // GPUContext::SubmitCompute at init and once on the first frame's command list
+        void InitComputeTest();
+        void RecordComputeTest(DH::CommandList &cmd, uint32_t multiplier);
+        bool CheckComputeTest(uint32_t multiplier) const;
+        // Storage image self-test: one dispatch writes a 2D and a 3D image, a second samples them
+        // into storage buffers that are read back and checked
+        bool RunStorageImageTest();
+
         DH::Camera3D mCam;
         glm::mat4 projectionMatrix{};
 
@@ -54,6 +65,14 @@ namespace DH::InfoApplication {
         sRef<DH::GraphicsPipeline> mWireframePipeline;
         sRef<DH::Buffer> mMaterialBuffer;
         sRef<DH::BindGroup> mMaterialGroup;
+
+        sRef<DH::ComputePipeline> mComputePipeline;
+        sRef<DH::Buffer> mComputeBuffer;
+        sRef<DH::BindGroup> mComputeGroup;
+        enum class ComputeTestState { Unsupported, Failed, ImmediatePassed, FramePending, Passed };
+        ComputeTestState mComputeState = ComputeTestState::Unsupported;
+        bool mStorageImageTestPassed = false;
+        sRef<DH::Texture2D> mStorageImage; // Shown in the Scene Information panel
 
         DH::FontManager mFontManager;
         sRef<DH::FontAtlas> mUbuntuLight;

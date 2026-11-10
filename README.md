@@ -26,6 +26,41 @@ them to GLSL 410 for OpenGL or MSL for Metal. The engine also includes
 **DahliaInfo** is the demo application. It renders a scene and shows the active renderer, vendor,
 shading language version, frame rate and camera controls.
 
+## Compute shaders
+
+Compute shaders, storage buffers and storage images are supported on **Vulkan and Metal only**. On OpenGL 4.1
+(which has no compute) every compute entry point throws, and `GPULimits::supportsCompute` is
+`false`. Write compute shaders as GLSL `.comp` files and compile them with `dahlia_compile_shaders`
+like any other shader.
+
+```cpp
+auto buffer = Buffer::Create({ count * sizeof(uint32_t), BufferUsage::Storage });
+auto layout = BindGroupLayout::Create({ { 0, ShaderResourceType::StorageBuffer, ShaderStage::Compute } });
+auto group  = BindGroup::Create(layout, { BindGroupEntry::StorageBuffer(0, buffer) });
+
+ComputePipelineDesc desc;
+desc.computeShader    = ShaderModule::Create(ShaderStage::Compute, spirv);
+desc.bindGroupLayouts = { layout };
+auto pipeline = ComputePipeline::Create(desc);
+
+// On the frame's command list, outside a render pass (or inside GPUContext::SubmitCompute)
+cmd.BindPipeline(*pipeline);
+cmd.BindGroup(0, *group);
+cmd.Dispatch((count + pipeline->GetWorkgroupSize().x - 1) / pipeline->GetWorkgroupSize().x);
+
+buffer->Read(results.data(), count * sizeof(uint32_t)); // Blocking readback
+```
+
+Compute shaders can also write `image2D`/`image3D` storage images. Create the texture with
+`TextureUsage::SampledStorage` in a storage format (R32F, RG32F, RGBA8, RGBA16F or RGBA32F),
+declare the matching format qualifier in the shader (e.g. `layout(rgba8) uniform writeonly image2D`)
+and bind it with `BindGroupEntry::StorageImage(binding, texture, mipLevel)`. Storage images are
+compute only. After the dispatch the texture can be sampled as usual.
+
+Barriers are inserted automatically. Draws and dispatches recorded after a dispatch see its
+writes, and `Buffer::Read` returns them. DahliaInfo runs a compute self-test at startup and shows
+the result in its *Scene Information* panel.
+
 ## Requirements
 
 - CMake 3.24 or newer, and Ninja

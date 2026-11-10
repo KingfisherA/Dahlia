@@ -17,6 +17,11 @@ function(dahlia_add_info_executable TARGET)
     DahliaTools
   )
   dahlia_target_defaults(${TARGET})
+  # Compute self-test shaders (Vulkan/Metal only), #included by Application.cpp
+  dahlia_compile_shaders(${TARGET} SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/Shaders/FillBuffer.comp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Shaders/WriteImages.comp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Shaders/ReadImages.comp)
 endfunction()
 
 # ---- DahliaInfo -----------------------------------------------------------------------------------

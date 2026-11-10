@@ -1,0 +1,28 @@
+#version 450
+
+// Storage image self-test used by DahliaInfo: samples the images WriteImages.comp wrote (after
+// they are back in a sampleable layout) and copies them into storage buffers for readback
+
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+
+layout(set = 0, binding = 0) uniform sampler2D inImage2D;
+layout(set = 0, binding = 1) uniform sampler3D inImage3D;
+layout(set = 0, binding = 2, std430) writeonly buffer Out2D { vec4 data2D[]; };
+layout(set = 0, binding = 3, std430) writeonly buffer Out3D { vec4 data3D[]; };
+
+layout(push_constant) uniform PushConstants
+{
+    uvec4 size2D;
+    uvec4 size3D;
+};
+
+void main()
+{
+    const uvec3 p = gl_GlobalInvocationID;
+
+    if (p.z == 0 && p.x < size2D.x && p.y < size2D.y)
+        data2D[p.y * size2D.x + p.x] = texelFetch(inImage2D, ivec2(p.xy), 0);
+
+    if (all(lessThan(p, size3D.xyz)))
+        data3D[(p.z * size3D.y + p.y) * size3D.x + p.x] = texelFetch(inImage3D, ivec3(p), 0);
+}

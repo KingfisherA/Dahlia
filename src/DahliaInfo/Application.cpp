@@ -3,6 +3,7 @@
 #include <ImGui/imgui.h>
 #include <filesystem>
 #include <string_view>
+#include <vector>
 #define GLM_RADIANS
 #include <glm/glm.hpp>
 #include <glm/gtx/norm.hpp>
@@ -14,10 +15,12 @@
 #include "Dahlia/Graphics/BindGroup.h"
 #include "Dahlia/Graphics/Buffer.h"
 #include "Dahlia/Graphics/CommandList.h"
+#include "Dahlia/Graphics/ComputePipeline.h"
 #include "Dahlia/Graphics/Framebuffer.h"
 #include "Dahlia/Graphics/GPUMesh.h"
 #include "Dahlia/Graphics/GraphicsPipeline.h"
 #include "Dahlia/Graphics/ShaderModule.h"
+#include "Dahlia/Graphics/Texture.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Utilities/Memory.h"
 
@@ -84,6 +87,35 @@ namespace DH::InfoApplication
         glm::vec4 lightPos{ 10.0f, 10.0f, 10.0f, 0.0f };
         glm::vec4 colour{ 1.0f, 1.0f, 1.0f, 1.0f }; // a = opacity
     };
+
+    // Matches the push_constant block in Shaders/FillBuffer.comp
+    struct FillBufferPushConstants
+    {
+        uint32_t multiplier;
+        uint32_t count;
+    };
+    constexpr uint32_t COMPUTE_TEST_COUNT = 1000; // Deliberately not a multiple of the workgroup size
+    constexpr uint32_t COMPUTE_TEST_IMMEDIATE_MULTIPLIER = 3;
+    constexpr uint32_t COMPUTE_TEST_FRAME_MULTIPLIER = 7;
+
+    static const uint32_t FILL_BUFFER_SPIRV[] =
+#include "FillBuffer.comp.inc"
+      ;
+    static const uint32_t WRITE_IMAGES_SPIRV[] =
+#include "WriteImages.comp.inc"
+      ;
+    static const uint32_t READ_IMAGES_SPIRV[] =
+#include "ReadImages.comp.inc"
+      ;
+
+    // Matches the push_constant blocks in Shaders/WriteImages.comp and ReadImages.comp
+    struct ImageTestPushConstants
+    {
+        glm::uvec4 size2D;
+        glm::uvec4 size3D;
+    };
+    constexpr glm::uvec2 IMAGE_TEST_SIZE_2D{ 40, 24 };
+    constexpr glm::uvec3 IMAGE_TEST_SIZE_3D{ 8, 6, 5 };
 
     // Constants
     constexpr float NEAR_PLANE = 0.1f;
@@ -184,6 +216,166 @@ namespace DH::InfoApplication
                        { glm::vec3{ -1.0f, -0.95f, 2.0f }, TextLayoutInfo::Alignment::Left });
         mText->LayoutText(*mUbuntuLight);
 
+        InitComputeTest();
+
+        return true;
+    }
+
+    void Application::InitComputeTest()
+    {
+        if (!GPUContext::Get()->GetLimits().supportsCompute)
+        {
+            DH_LOG(BrightYellow, DH::InfoApplication, "Compute: not supported on this backend");
+            mComputeState = ComputeTestState::Unsupported;
+            return;
+        }
+
+        mComputeBuffer = Buffer::Create(
+          { COMPUTE_TEST_COUNT * sizeof(uint32_t), BufferUsage::Storage, BufferMemory::Static });
+        sRef<BindGroupLayout> layout = BindGroupLayout::Create(
+          { { 0, ShaderResourceType::StorageBuffer, ShaderStage::Compute } });
+        mComputeGroup = BindGroup::Create(layout, { BindGroupEntry::StorageBuffer(0, mComputeBuffer) });
+
+        ComputePipelineDesc desc;
+        desc.computeShader = ShaderModule::Create(ShaderStage::Compute, FILL_BUFFER_SPIRV);
+        desc.bindGroupLayouts = { layout };
+        desc.pushConstantSize = sizeof(FillBufferPushConstants);
+        mComputePipeline = ComputePipeline::Create(desc);
+
+        GPUContext::Get()->SubmitCompute([this](CommandList& cmd)
+                                         { RecordComputeTest(cmd, COMPUTE_TEST_IMMEDIATE_MULTIPLIER); });
+
+        const bool passed = CheckComputeTest(COMPUTE_TEST_IMMEDIATE_MULTIPLIER);
+        if (passed)
+        {
+            DH_LOG(BrightGreen, DH::InfoApplication, "Compute: SubmitCompute self-test PASS");
+        }
+        else
+        {
+            DH_FATAL(DH::InfoApplication, "Compute: SubmitCompute self-test FAIL");
+        }
+        mComputeState = passed ? ComputeTestState::ImmediatePassed : ComputeTestState::Failed;
+
+        mStorageImageTestPassed = RunStorageImageTest();
+        if (mStorageImageTestPassed)
+        {
+            DH_LOG(BrightGreen, DH::InfoApplication, "Compute: storage image self-test PASS");
+        }
+        else
+        {
+            DH_FATAL(DH::InfoApplication, "Compute: storage image self-test FAIL");
+        }
+    }
+
+    bool Application::RunStorageImageTest()
+    {
+        const glm::uvec2 size2D = IMAGE_TEST_SIZE_2D;
+        const glm::uvec3 size3D = IMAGE_TEST_SIZE_3D;
+        const size_t texels2D = (size_t)size2D.x * size2D.y;
+        const size_t texels3D = (size_t)size3D.x * size3D.y * size3D.z;
+
+        mStorageImage = Texture2D::Create(
+          { size2D.x, size2D.y }, nullptr, Format::RGBA8, TextureUsage::SampledStorage);
+        sRef<Texture3D> image3D = Texture3D::Create(
+          { size3D.x, size3D.y, size3D.z }, nullptr, Format::RGBA32F, TextureUsage::SampledStorage);
+        sRef<Sampler> sampler =
+          Sampler::Create({ Filter::Nearest, Filter::Nearest, MipmapMode::None });
+        sRef<Buffer> out2D = Buffer::Create({ texels2D * sizeof(glm::vec4), BufferUsage::Storage });
+        sRef<Buffer> out3D = Buffer::Create({ texels3D * sizeof(glm::vec4), BufferUsage::Storage });
+
+        sRef<BindGroupLayout> writeLayout = BindGroupLayout::Create(
+          { { 0, ShaderResourceType::StorageImage, ShaderStage::Compute },
+            { 1, ShaderResourceType::StorageImage3D, ShaderStage::Compute } });
+        sRef<BindGroup> writeGroup = BindGroup::Create(
+          writeLayout,
+          { BindGroupEntry::StorageImage(0, mStorageImage), BindGroupEntry::StorageImage(1, image3D) });
+
+        sRef<BindGroupLayout> readLayout = BindGroupLayout::Create(
+          { { 0, ShaderResourceType::CombinedTextureSampler, ShaderStage::Compute },
+            { 1, ShaderResourceType::CombinedTextureSampler3D, ShaderStage::Compute },
+            { 2, ShaderResourceType::StorageBuffer, ShaderStage::Compute },
+            { 3, ShaderResourceType::StorageBuffer, ShaderStage::Compute } });
+        sRef<BindGroup> readGroup = BindGroup::Create(readLayout,
+                                                      { BindGroupEntry::TextureSampler(0, mStorageImage, sampler),
+                                                        BindGroupEntry::TextureSampler(1, image3D, sampler),
+                                                        BindGroupEntry::StorageBuffer(2, out2D),
+                                                        BindGroupEntry::StorageBuffer(3, out3D) });
+
+        ComputePipelineDesc desc;
+        desc.pushConstantSize = sizeof(ImageTestPushConstants);
+        desc.computeShader = ShaderModule::Create(ShaderStage::Compute, WRITE_IMAGES_SPIRV);
+        desc.bindGroupLayouts = { writeLayout };
+        sRef<ComputePipeline> writePipeline = ComputePipeline::Create(desc);
+        desc.computeShader = ShaderModule::Create(ShaderStage::Compute, READ_IMAGES_SPIRV);
+        desc.bindGroupLayouts = { readLayout };
+        sRef<ComputePipeline> readPipeline = ComputePipeline::Create(desc);
+
+        const ImageTestPushConstants push{ { size2D, 0, 0 }, { size3D, 0 } };
+        const glm::uvec3 grid = glm::max(glm::uvec3(size2D, 1), size3D);
+        const glm::uvec3 workgroup = writePipeline->GetWorkgroupSize();
+        const glm::uvec3 groups = (grid + workgroup - 1u) / workgroup;
+
+        GPUContext::Get()->SubmitCompute(
+          [&](CommandList& cmd)
+          {
+              cmd.BindPipeline(*writePipeline);
+              cmd.BindGroup(0, *writeGroup);
+              cmd.PushConstants(push);
+              cmd.Dispatch(groups.x, groups.y, groups.z);
+
+              cmd.BindPipeline(*readPipeline);
+              cmd.BindGroup(0, *readGroup);
+              cmd.PushConstants(push);
+              cmd.Dispatch(groups.x, groups.y, groups.z);
+          });
+
+        std::vector<glm::vec4> result2D(texels2D), result3D(texels3D);
+        out2D->Read(result2D.data(), result2D.size() * sizeof(glm::vec4));
+        out3D->Read(result3D.data(), result3D.size() * sizeof(glm::vec4));
+
+        for (uint32_t y = 0; y < size2D.y; y++)
+        {
+            for (uint32_t x = 0; x < size2D.x; x++)
+            {
+                const glm::vec4 expected = glm::vec4(x, y, (x + y) & 255u, 255.0f) / 255.0f;
+                if (glm::any(glm::greaterThan(glm::abs(result2D[y * size2D.x + x] - expected),
+                                              glm::vec4(1e-3f))))
+                    return false;
+            }
+        }
+        for (uint32_t z = 0; z < size3D.z; z++)
+        {
+            for (uint32_t y = 0; y < size3D.y; y++)
+            {
+                for (uint32_t x = 0; x < size3D.x; x++)
+                {
+                    const glm::vec4 expected(x, y, z, x + y * 10 + z * 100);
+                    if (result3D[(z * size3D.y + y) * size3D.x + x] != expected)
+                        return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    void Application::RecordComputeTest(CommandList& cmd, uint32_t multiplier)
+    {
+        const glm::uvec3 workgroup = mComputePipeline->GetWorkgroupSize();
+        cmd.BindPipeline(*mComputePipeline);
+        cmd.BindGroup(0, *mComputeGroup);
+        cmd.PushConstants(FillBufferPushConstants{ multiplier, COMPUTE_TEST_COUNT });
+        cmd.Dispatch((COMPUTE_TEST_COUNT + workgroup.x - 1) / workgroup.x);
+    }
+
+    bool Application::CheckComputeTest(uint32_t multiplier) const
+    {
+        std::vector<uint32_t> result(COMPUTE_TEST_COUNT);
+        mComputeBuffer->Read(result.data(), result.size() * sizeof(uint32_t));
+        for (uint32_t i = 0; i < COMPUTE_TEST_COUNT; i++)
+        {
+            if (result[i] != i * multiplier)
+                return false;
+        }
         return true;
     }
 
@@ -191,6 +383,10 @@ namespace DH::InfoApplication
     {
         mText.reset();
         mUbuntuLight.reset();
+        mStorageImage.reset();
+        mComputeGroup.reset();
+        mComputeBuffer.reset();
+        mComputePipeline.reset();
         mMaterialGroup.reset();
         mMaterialBuffer.reset();
         mSolidPipeline.reset();
@@ -232,6 +428,27 @@ namespace DH::InfoApplication
             mCam.UpdateKeyMovement(IsKeyHeld(KeyCode::K_W), IsKeyHeld(KeyCode::K_S), IsKeyHeld(KeyCode::K_A),
                                    IsKeyHeld(KeyCode::K_D), (float)mDeltaTime);
         mCam.UpdateCamera((float)mDeltaTime);
+
+        // In-frame compute self-test: dispatched before the render pass on the first frame and
+        // read back on the next (Buffer::Read waits for the first frame to finish)
+        if (mComputeState == ComputeTestState::FramePending)
+        {
+            const bool passed = CheckComputeTest(COMPUTE_TEST_FRAME_MULTIPLIER);
+            if (passed)
+            {
+                DH_LOG(BrightGreen, DH::InfoApplication, "Compute: in-frame self-test PASS");
+            }
+            else
+            {
+                DH_FATAL(DH::InfoApplication, "Compute: in-frame self-test FAIL");
+            }
+            mComputeState = passed ? ComputeTestState::Passed : ComputeTestState::Failed;
+        }
+        else if (mComputeState == ComputeTestState::ImmediatePassed)
+        {
+            RecordComputeTest(cmd, COMPUTE_TEST_FRAME_MULTIPLIER);
+            mComputeState = ComputeTestState::FramePending;
+        }
 
         RenderPassDesc pass;
         pass.target = mViewportFramebuffer.get();
@@ -335,6 +552,29 @@ namespace DH::InfoApplication
             ImGui::Text("Renderer API: %s", mVersionStr.c_str());
             ImGui::Text("Vendor: %s", mVendorStr.c_str());
             ImGui::Text("Shading Language Version: %s", mShadingLanguageStr.c_str());
+
+            const char* compute = "not supported";
+            switch (mComputeState)
+            {
+                case ComputeTestState::Unsupported: compute = "not supported"; break;
+                case ComputeTestState::Failed: compute = "self-test FAILED"; break;
+                case ComputeTestState::ImmediatePassed:
+                case ComputeTestState::FramePending: compute = "supported (testing)"; break;
+                case ComputeTestState::Passed: compute = "supported, self-tests passed"; break;
+            }
+            ImGui::Text("Compute: %s", compute);
+            if (mComputeState != ComputeTestState::Unsupported)
+            {
+                ImGui::Text("Storage images: %s",
+                            mStorageImageTestPassed ? "self-test passed" : "self-test FAILED");
+                if (mStorageImage)
+                {
+                    // Written by a compute shader: red = x, green = y
+                    ImGui::Image((ImTextureID)mStorageImage->GetImGuiID(),
+                                 ImVec2((float)mStorageImage->GetWidth() * 4.0f,
+                                        (float)mStorageImage->GetHeight() * 4.0f));
+                }
+            }
         }
 
         if (ImGui::CollapsingHeader("Frame Information", ImGuiTreeNodeFlags_DefaultOpen))

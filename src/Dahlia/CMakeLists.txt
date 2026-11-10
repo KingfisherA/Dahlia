@@ -18,6 +18,7 @@ add_library(Dahlia SHARED
   Graphics/Framebuffer.cpp
   Graphics/GPUMesh.cpp
   Graphics/GraphicsPipeline.cpp
+  Graphics/PipelineValidation.cpp
   Graphics/ShaderModule.cpp
   Graphics/Texture.cpp
   Graphics/stb/stb_image.cpp

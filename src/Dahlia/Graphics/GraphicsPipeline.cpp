@@ -1,9 +1,7 @@
-#include <algorithm>
 #include <stdexcept>
 
-#include "Dahlia/Graphics/BindGroup.h"
+#include "Dahlia/Graphics/PipelineValidation.h"
 #include "Dahlia/Graphics/ShaderModule.h"
-#include "Dahlia/Utilities/Assert.h"
 
 #include "Dahlia/Graphics/GraphicsPipeline.h"
 #include "Dahlia/Platform/GPUContext.h"
@@ -27,10 +25,6 @@ namespace DH
 
     void GraphicsPipeline::Validate() const
     {
-        if (mDesc.pushConstantSize > MAX_PUSH_CONSTANT_SIZE)
-            throw std::invalid_argument("pushConstantSize exceeds MAX_PUSH_CONSTANT_SIZE");
-        if (mDesc.bindGroupLayouts.size() > MAX_BIND_GROUPS)
-            throw std::invalid_argument("Too many bind group layouts");
         if (mDesc.blend.size() > 1 &&
             mDesc.blend.size() != mDesc.targetLayout.colourFormats.size())
             throw std::invalid_argument(
@@ -38,42 +32,7 @@ namespace DH
               "targetLayout");
 
         for (const sRef<ShaderModule>& module : { mDesc.vertexShader, mDesc.fragmentShader })
-        {
-            const ShaderReflection& reflection = module->GetReflection();
-
-            if (reflection.pushConstantSize > mDesc.pushConstantSize)
-            {
-                DH_WARN(DH::GraphicsPipeline,
-                        "Shader push constant block (" << reflection.pushConstantSize
-                                                       << " bytes) is larger than the pipeline's "
-                                                          "pushConstantSize ("
-                                                       << mDesc.pushConstantSize << " bytes)");
-            }
-
-            for (const ShaderResource& resource : reflection.resources)
-            {
-                const BindGroupLayout* layout =
-                  resource.set < mDesc.bindGroupLayouts.size()
-                    ? mDesc.bindGroupLayouts[resource.set].get()
-                    : nullptr;
-
-                const bool declared =
-                  layout != nullptr &&
-                  std::any_of(layout->GetEntries().begin(),
-                              layout->GetEntries().end(),
-                              [&resource](const BindGroupLayoutEntry& entry)
-                              { return entry.binding == resource.binding && entry.type == resource.type; });
-
-                if (!declared)
-                {
-                    DH_WARN(DH::GraphicsPipeline,
-                            "Shader resource '" << resource.name << "' (set " << resource.set
-                                                << ", binding " << resource.binding
-                                                << ") is not declared in the pipeline's bind group "
-                                                   "layouts");
-                }
-            }
-        }
+            ValidatePipelineLayout(*module, mDesc.bindGroupLayouts, mDesc.pushConstantSize, "GraphicsPipeline");
     }
 
     sRef<GraphicsPipeline> GraphicsPipeline::Create(const GraphicsPipelineDesc& desc)

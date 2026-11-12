@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 
 #include "Dahlia/Graphics/BindGroup.h"
 #include "Dahlia/Graphics/GraphicsPipeline.h"
@@ -49,5 +50,16 @@ namespace DH
                               << ") is not declared in the pipeline's bind group layouts");
             }
         }
+    }
+
+    void ValidatePassSampleCount(const GraphicsPipelineDesc& desc, uint32_t passSamples)
+    {
+        const uint32_t pipelineSamples = std::max<uint32_t>(desc.targetLayout.samples, 1);
+        if (pipelineSamples != passSamples)
+            throw std::logic_error("BindPipeline: the pipeline was created for " +
+                                   std::to_string(pipelineSamples) +
+                                   " sample(s) but the render pass target has " +
+                                   std::to_string(passSamples) +
+                                   ". Create it with the target framebuffer's GetLayout().");
     }
 }

@@ -43,6 +43,7 @@ namespace DH
             uint32_t mipLevels = 1;
             VkImageUsageFlags usage = 0;
             VkImageCreateFlags flags = 0;
+            VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
         };
 
         VulkanImage() = default;
@@ -85,8 +86,9 @@ namespace DH
                         const byte* data,
                         Format format,
                         TextureUsage usage = TextureUsage::Sampled);
-        // Framebuffer-owned attachment (sampled too unless it is a depth format)
-        VulkanTexture2D(const Dimension2D& dimensions, Format format, bool renderTarget);
+        // Framebuffer-owned attachment. Single sample colour attachments can be sampled (and read
+        // back); multisampled ones are only render targets, resting in COLOR_ATTACHMENT_OPTIMAL.
+        VulkanTexture2D(const Dimension2D& dimensions, Format format, bool renderTarget, uint32_t samples = 1);
         VulkanTexture2D(const VulkanTexture2D&) = delete;
         ~VulkanTexture2D() override;
 
@@ -101,12 +103,15 @@ namespace DH
         [[nodiscard]] void* GetNativeHandle() const override { return mView; }
         [[nodiscard]] uint64_t GetImGuiID() const override;
 
+        [[nodiscard]] uint32_t GetSamples() const { return mSamples; }
+
       private:
         void RecordMipGeneration(VkCommandBuffer cmd);
 
         Dimension2D mDimensions;
         Format mFormat;
         TextureUsage mUsage;
+        uint32_t mSamples = 1;
 
         mutable VkDescriptorSet mImGuiSet = VK_NULL_HANDLE;
     };

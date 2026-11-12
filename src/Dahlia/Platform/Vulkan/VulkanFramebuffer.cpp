@@ -8,9 +8,6 @@ namespace DH
     VulkanFramebuffer::VulkanFramebuffer(const FramebufferSpecification& spec)
       : mSpecification(Prepare(spec))
     {
-        if (mSpecification.samples > 1)
-            throw std::invalid_argument(
-              "Multisampled framebuffers are not supported by the Vulkan backend yet");
         CreateAttachments();
     }
 
@@ -21,28 +18,50 @@ namespace DH
         mDepth.reset();
 
         const Dimension2D size{ mSpecification.width, mSpecification.height };
+        const auto samples = (uint32_t)mSpecification.samples;
+        const bool multisampled = samples > 1;
+
         for (const FramebufferAttachment& spec : mSpecification.attachments)
         {
             Attachment attachment;
             attachment.format = spec.format;
+            const bool depth = IsDepthFormat(spec.format);
+            sRef<VulkanTexture2D> owned;
 
-            if (spec.IsExisting())
+            // The texture rendered into, or resolved into when multisampled
+            auto singleSample = [&](VulkanImage*& image, VkImageView& view, sRef<Texture>& texture)
             {
-                attachment.texture = spec.texture;
-                attachment.image = &AsVulkanImage(*spec.texture);
-                attachment.view = attachment.image->GetAttachmentView(spec.mipLevel, spec.layer);
-                mOwned.push_back(nullptr);
+                if (spec.IsExisting())
+                {
+                    texture = spec.texture;
+                    image = &AsVulkanImage(*spec.texture);
+                    view = image->GetAttachmentView(spec.mipLevel, spec.layer);
+                }
+                else
+                {
+                    owned = make<VulkanTexture2D>(size, spec.format, true);
+                    texture = owned;
+                    image = owned.get();
+                    view = owned->GetAttachmentView(0, 0);
+                }
+            };
+
+            if (!multisampled)
+            {
+                singleSample(attachment.image, attachment.view, attachment.texture);
             }
             else
             {
-                auto texture = make<VulkanTexture2D>(size, spec.format, true);
-                attachment.texture = texture;
-                attachment.image = texture.get();
-                attachment.view = texture->GetAttachmentView(0, 0);
-                mOwned.push_back(texture);
+                auto msaa = make<VulkanTexture2D>(size, spec.format, true, samples);
+                attachment.texture = msaa;
+                attachment.image = msaa.get();
+                attachment.view = msaa->GetAttachmentView(0, 0);
+                if (!depth && !spec.renderbuffer)
+                    singleSample(attachment.resolveImage, attachment.resolveView, attachment.resolveTexture);
             }
+            mOwned.push_back(owned);
 
-            if (IsDepthFormat(spec.format))
+            if (depth)
                 mDepth = attachment;
             else
                 mColourAttachments.push_back(attachment);

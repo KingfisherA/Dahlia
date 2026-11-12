@@ -1,3 +1,6 @@
+#include <stdexcept>
+#include <string>
+
 #include "Dahlia/Application/GraphicsApp.h"
 #include "Dahlia/Platform/GPUContext.h"
 
@@ -73,6 +76,16 @@ namespace DH {
                 mTime = newTime;
             }
 
+            if (mPendingViewportSamples != 0) {
+                // Between frames, so nothing recorded still uses the old framebuffer or pipelines
+                GPUContext::Get()->WaitIdle();
+                FramebufferSpecification spec = mViewportFramebuffer->GetSpecification();
+                spec.samples = mPendingViewportSamples;
+                mPendingViewportSamples = 0;
+                mViewportFramebuffer = Framebuffer::Create(spec);
+                OnViewportRecreated();
+            }
+
             if (mViewPortPanelSize.x != this->mLastViewportSize.x ||
                 mViewPortPanelSize.y != this->mLastViewportSize.y) {
                 if (mViewPortPanelSize.x > 10 && mViewPortPanelSize.y > 10)
@@ -123,6 +136,17 @@ namespace DH {
         mViewportFramebuffer.reset();
         mWindow.reset();
         GPUContext::Get()->DestroyContext();
+    }
+
+    void GraphicsApp::SetViewportSamples(uint32_t samples) {
+        if (!GPUContext::Get()->GetLimits().SupportsSampleCount(samples))
+            throw std::invalid_argument(std::to_string(samples) + "x multisampling is not supported");
+        if (samples != GetViewportSamples())
+            mPendingViewportSamples = samples;
+    }
+
+    uint32_t GraphicsApp::GetViewportSamples() const {
+        return mPendingViewportSamples != 0 ? mPendingViewportSamples : mViewportFramebuffer->GetSamples();
     }
 
     void GraphicsApp::RenderViewport() {

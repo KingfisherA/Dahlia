@@ -20,4 +20,10 @@ namespace DH
                                 const std::vector<sRef<BindGroupLayout>>& bindGroupLayouts,
                                 uint32_t pushConstantSize,
                                 const char* owner);
+
+    struct GraphicsPipelineDesc;
+
+    // Throws if a pipeline is bound in a render pass whose target has a different sample count
+    // than the pipeline's targetLayout (the back buffer has 1 sample)
+    void ValidatePassSampleCount(const GraphicsPipelineDesc& desc, uint32_t passSamples);
 }

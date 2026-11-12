@@ -379,6 +379,10 @@ namespace DH
 
         mLimits.maxTextureSize = mDeviceProperties.limits.maxImageDimension2D;
         mLimits.maxColourAttachments = mDeviceProperties.limits.maxColorAttachments;
+        // VkSampleCountFlagBits values are the sample counts themselves
+        mLimits.supportedSampleCounts = 1 | ((uint32_t)(mDeviceProperties.limits.framebufferColorSampleCounts &
+                                                         mDeviceProperties.limits.framebufferDepthSampleCounts) &
+                                             31u);
         mLimits.maxBindGroups = std::min(MAX_BIND_GROUPS, mDeviceProperties.limits.maxBoundDescriptorSets);
         mLimits.maxPushConstantSize =
           std::min(MAX_PUSH_CONSTANT_SIZE, mDeviceProperties.limits.maxPushConstantsSize);

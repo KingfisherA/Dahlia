@@ -2,6 +2,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "Dahlia/Graphics/PipelineValidation.h"
 #include "Dahlia/Platform/Vulkan/VulkanBindGroup.h"
 #include "Dahlia/Platform/Vulkan/VulkanBuffer.h"
 #include "Dahlia/Platform/Vulkan/VulkanCommandList.h"
@@ -79,12 +80,20 @@ namespace DH
         depthAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
         bool hasDepth = false, hasStencil = false;
 
-        auto colourInfo = [&desc](VkImageView view)
+        auto colourInfo = [&desc](VkImageView view, VkImageView resolveView = VK_NULL_HANDLE)
         {
             VkRenderingAttachmentInfo info{};
             info.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
             info.imageView = view;
             info.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            if (resolveView != VK_NULL_HANDLE)
+            {
+                // Multisampled: averaged into the single sample image when the pass ends. The
+                // samples are stored too so a later pass can LoadOp::Load them.
+                info.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+                info.resolveImageView = resolveView;
+                info.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+            }
             info.loadOp = VK::ToLoadOp(desc.colourLoadOp);
             info.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
             info.clearValue.color = { { desc.clearColour.r,
@@ -93,13 +102,15 @@ namespace DH
                                         desc.clearColour.a } };
             return info;
         };
-        auto setDepth = [&](VulkanImage& image, VkImageView view, Format format)
+        auto setDepth = [&](VulkanImage& image, VkImageView view, Format format, bool multisampled)
         {
             image.TransitionTo(mCmd, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
             depthAttachment.imageView = view;
             depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
             depthAttachment.loadOp = VK::ToLoadOp(desc.depthLoadOp);
-            depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+            // Multisampled depth is not resolved and only lasts for the pass
+            depthAttachment.storeOp = multisampled ? VK_ATTACHMENT_STORE_OP_DONT_CARE
+                                                   : VK_ATTACHMENT_STORE_OP_STORE;
             depthAttachment.clearValue.depthStencil = { desc.clearDepth, desc.clearStencil };
             hasDepth = true;
             hasStencil = HasStencil(format);
@@ -110,14 +121,26 @@ namespace DH
         {
             auto* framebuffer = static_cast<VulkanFramebuffer*>(desc.target);
             mTargetExtent = { (uint32_t)framebuffer->GetWidth(), (uint32_t)framebuffer->GetHeight() };
+            mTargetSamples = framebuffer->GetSamples();
+            const bool multisampled = framebuffer->IsMultisampled();
             for (const VulkanFramebuffer::Attachment& attachment : framebuffer->GetColourAttachments())
             {
                 attachment.image->TransitionTo(mCmd, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-                colourAttachments.push_back(colourInfo(attachment.view));
-                mPassColourTargets.push_back(attachment.image);
+                if (attachment.resolveImage != nullptr)
+                {
+                    // The resolve target is what gets sampled afterwards; the multisampled image
+                    // stays in COLOR_ATTACHMENT_OPTIMAL
+                    attachment.resolveImage->TransitionTo(mCmd, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+                    mPassColourTargets.push_back(attachment.resolveImage);
+                }
+                else if (!multisampled)
+                {
+                    mPassColourTargets.push_back(attachment.image);
+                }
+                colourAttachments.push_back(colourInfo(attachment.view, attachment.resolveView));
             }
             if (const auto& depth = framebuffer->GetDepthAttachment())
-                setDepth(*depth->image, depth->view, depth->format);
+                setDepth(*depth->image, depth->view, depth->format, multisampled);
         }
         else
         {
@@ -127,6 +150,7 @@ namespace DH
             VulkanSwapChain& swapChain = mDisplay->GetSwapChain();
             const uint32_t image = mDisplay->GetCurrentImageIndex();
             mTargetExtent = swapChain.GetExtent();
+            mTargetSamples = 1;
 
             VkImageLayout& layout = swapChain.ImageLayout(image);
             VK::TransitionImage(mCmd,
@@ -137,7 +161,7 @@ namespace DH
             layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
             colourAttachments.push_back(colourInfo(swapChain.GetView(image)));
             VulkanTexture2D& depth = swapChain.GetDepth();
-            setDepth(depth, depth.GetAttachmentView(0, 0), depth.GetFormat());
+            setDepth(depth, depth.GetAttachmentView(0, 0), depth.GetFormat(), false);
         }
 
         VkRenderingInfo renderingInfo{};
@@ -193,6 +217,7 @@ namespace DH
         const auto& vkPipeline = static_cast<const VulkanGraphicsPipeline&>(pipeline);
         if (mPipeline == &vkPipeline)
             return;
+        ValidatePassSampleCount(vkPipeline.GetDesc(), mTargetSamples);
 
         mPipeline = &vkPipeline;
         vkCmdBindPipeline(mCmd, VK_PIPELINE_BIND_POINT_GRAPHICS, vkPipeline.GetPipeline());

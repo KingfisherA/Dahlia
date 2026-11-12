@@ -37,6 +37,21 @@ namespace DH
         bool sizeFromTexture = out.width == 0 && out.height == 0;
         bool hasDepth = false;
 
+        if (out.samples == 0)
+            out.samples = 1;
+        if ((out.samples & (out.samples - 1)) != 0)
+            throw std::invalid_argument("Framebuffer sample count must be a power of two (got " +
+                                        std::to_string(out.samples) + ")");
+        if (out.samples > 1)
+        {
+            const GPUContext* context = GPUContext::Get();
+            if (context != nullptr && !context->GetLimits().SupportsSampleCount((uint32_t)out.samples))
+                throw std::invalid_argument(
+                  std::to_string(out.samples) + "x multisampling is not supported by this device "
+                                                "(the most is " +
+                  std::to_string(context->GetLimits().MaxSampleCount()) + "x)");
+        }
+
         for (size_t i = 0; i < out.attachments.size(); i++)
         {
             FramebufferAttachment& attachment = out.attachments[i];
@@ -49,10 +64,12 @@ namespace DH
                     throw std::invalid_argument(where +
                                                 ": the texture was not created with "
                                                 "TextureUsage::RenderTarget");
-                if (out.samples > 1)
+                // Existing colour textures are the resolve targets of a multisampled framebuffer;
+                // depth is never resolved
+                if (out.samples > 1 && IsDepthFormat(texture.GetFormat()))
                     throw std::invalid_argument(where +
-                                                ": existing textures cannot be attached to a "
-                                                "multisampled framebuffer");
+                                                ": existing depth textures cannot be attached to "
+                                                "a multisampled framebuffer");
                 if (attachment.mipLevel >= texture.GetMipLevelCount())
                     throw std::invalid_argument(where + ": mip level out of range");
 

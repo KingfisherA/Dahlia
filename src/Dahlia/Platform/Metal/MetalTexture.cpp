@@ -107,16 +107,28 @@ namespace DH
         }
     }
 
-    MetalTexture2D::MetalTexture2D(const Dimension2D& dimensions, Format format, bool)
+    MetalTexture2D::MetalTexture2D(const Dimension2D& dimensions, Format format, bool, uint32_t samples)
       : mDimensions(dimensions)
       , mFormat(format)
-      , mUsage(TextureUsage::SampledRenderTarget)
+      , mUsage(samples > 1 ? TextureUsage::RenderTarget : TextureUsage::SampledRenderTarget)
     {
         MTL::Device* device = GPUContext::Get<MetalGPUContext>()->GetMetalDevice();
         MTL::TextureDescriptor* desc = MTL::TextureDescriptor::texture2DDescriptor(
           MTLConv::ToPixelFormat(format, device), dimensions.x, dimensions.y, false);
-        desc->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead);
         desc->setStorageMode(MTL::StorageModePrivate);
+        if (samples > 1)
+        {
+            desc->setTextureType(MTL::TextureType2DMultisample);
+            desc->setSampleCount(samples);
+            desc->setUsage(MTL::TextureUsageRenderTarget);
+            // Tile memory only: multisampled depth is discarded at the end of each pass
+            if (IsDepthFormat(format) && device->supportsFamily(MTL::GPUFamilyApple1))
+                desc->setStorageMode(MTL::StorageModeMemoryless);
+        }
+        else
+        {
+            desc->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead);
+        }
         mTexture = device->newTexture(desc);
     }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <vector>
 
 #include "Dahlia/Dahlia-API.h"
 #include "Dahlia/Graphics/Framebuffer.h"
@@ -26,18 +27,27 @@ namespace DH
         }
 
         [[nodiscard]] GLuint GetID() const { return mFBO; }
+        // Copies the multisampled colour attachments into their single sample textures. Called by
+        // the command list when a render pass on this framebuffer ends.
+        void Resolve() const;
         [[nodiscard]] bool HasDepth() const { return mHasDepth; }
         [[nodiscard]] bool HasStencil() const { return mHasStencil; }
 
       private:
         void CreateFramebuffer();
+        void AttachSingleSample(size_t index, GLenum attachPoint);
         void DestroyAttachments();
+        void DestroyFramebuffers();
 
         FramebufferSpecification mSpecification;
         GLuint mFBO = 0;
+        // Multisampled framebuffers only: holds the single sample colour textures resolved into
+        GLuint mResolveFBO = 0;
         bool mHasDepth = false, mHasStencil = false;
 
+        // Indexed like the specification's attachments
         std::map<size_t, sRef<OpenGLTexture2D>> mTextureAttachments;
-        std::map<size_t, GLuint> mRenderbufferAttachments;
+        std::vector<GLuint> mRenderbuffers;
+        std::vector<GLenum> mResolveAttachPoints;
     };
 }

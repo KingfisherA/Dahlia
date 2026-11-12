@@ -19,6 +19,27 @@ namespace DH
         uint32_t maxBindGroups = 4;
         uint32_t maxPushConstantSize = 128;
 
+        // Sample counts a framebuffer (colour and depth attachments) can be created with, as a
+        // mask of the counts themselves: bit N set means N samples are supported. 1 is always set.
+        uint32_t supportedSampleCounts = 1;
+
+        [[nodiscard]] bool SupportsSampleCount(uint32_t samples) const
+        {
+            // Powers of two only (1, 2, 4, 8, ...)
+            return samples != 0 && (samples & (samples - 1)) == 0 && samples < 32 &&
+                   (supportedSampleCounts & samples) != 0;
+        }
+
+        // Largest supported sample count
+        [[nodiscard]] uint32_t MaxSampleCount() const
+        {
+            uint32_t max = 1;
+            for (uint32_t samples = 2; samples < 32; samples <<= 1)
+                if (supportedSampleCounts & samples)
+                    max = samples;
+            return max;
+        }
+
         // True if row 0 of a rendered texture is the bottom of the image (OpenGL). Flip V when
         // displaying render target textures (e.g. with ImGui::Image).
         bool textureOriginBottomLeft = false;

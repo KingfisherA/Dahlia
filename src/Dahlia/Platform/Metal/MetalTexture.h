@@ -41,8 +41,10 @@ namespace DH
                        const byte* data,
                        Format format,
                        TextureUsage usage = TextureUsage::Sampled);
-        // Framebuffer-owned attachment (private storage)
-        MetalTexture2D(const Dimension2D& dimensions, Format format, bool renderTarget);
+        // Framebuffer-owned attachment (private storage). With samples > 1 it is a
+        // MTLTextureType2DMultisample render target that cannot be sampled; multisampled depth is
+        // memoryless on Apple GPUs (it is never stored).
+        MetalTexture2D(const Dimension2D& dimensions, Format format, bool renderTarget, uint32_t samples = 1);
         MetalTexture2D(const MetalTexture2D&) = delete;
         ~MetalTexture2D() override = default;
 

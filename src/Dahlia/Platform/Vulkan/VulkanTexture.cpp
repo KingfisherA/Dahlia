@@ -84,7 +84,7 @@ namespace DH
         imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
         imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         imageInfo.usage = info.usage;
-        imageInfo.samples = VK_SAMPLE_COUNT_1_BIT;
+        imageInfo.samples = info.samples;
         imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         DH_VK_CHECK(vkCreateImage(device, &imageInfo, nullptr, &mImage), "vkCreateImage");
 
@@ -288,28 +288,37 @@ namespace DH
             GenerateMipMaps();
     }
 
-    VulkanTexture2D::VulkanTexture2D(const Dimension2D& dimensions, Format format, bool)
+    VulkanTexture2D::VulkanTexture2D(const Dimension2D& dimensions, Format format, bool, uint32_t samples)
       : mDimensions(dimensions)
       , mFormat(format)
-      , mUsage(TextureUsage::SampledRenderTarget)
+      , mUsage(samples > 1 ? TextureUsage::RenderTarget : TextureUsage::SampledRenderTarget)
+      , mSamples(std::max<uint32_t>(samples, 1))
     {
         auto* ctx = GPUContext::Get<VulkanGPUContext>();
         const bool depth = IsDepthFormat(format);
+        const bool multisampled = mSamples > 1;
 
         ImageInfo info;
         info.extent = { (uint32_t)dimensions.x, (uint32_t)dimensions.y, 1 };
-        info.usage = depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
-                           : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        // VkSampleCountFlagBits values are the sample counts themselves
+        info.samples = (VkSampleCountFlagBits)mSamples;
+        if (depth)
+            info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT |
+                         (multisampled ? VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT : 0);
+        else if (multisampled)
+            // Resolved into a single sample texture at the end of each pass, never sampled
+            info.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        else
+            info.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+                         VK_IMAGE_USAGE_TRANSFER_SRC_BIT; // TRANSFER_SRC for ReadData
         CreateImage(format, info);
 
-        // Colour targets rest in SHADER_READ_ONLY between passes so they can always be sampled
-        ctx->SubmitImmediate(
-          [this, depth](VkCommandBuffer cmd)
-          {
-              TransitionTo(cmd,
-                           depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
-                                 : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-          });
+        // Colour targets rest in SHADER_READ_ONLY between passes so they can always be sampled;
+        // multisampled colour targets are only ever attachments
+        const VkImageLayout layout = depth          ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+                                     : multisampled ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+                                                    : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        ctx->SubmitImmediate([this, layout](VkCommandBuffer cmd) { TransitionTo(cmd, layout); });
     }
 
     VulkanTexture2D::~VulkanTexture2D()

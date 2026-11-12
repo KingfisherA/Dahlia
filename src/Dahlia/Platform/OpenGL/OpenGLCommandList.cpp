@@ -4,6 +4,7 @@
 
 #include "Dahlia/GUI/Display.h"
 #include "Dahlia/Graphics/BindGroup.h"
+#include "Dahlia/Graphics/PipelineValidation.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLBuffer.h"
 #include "Dahlia/Platform/OpenGL/OpenGLCommandList.h"
@@ -57,6 +58,8 @@ namespace DH
             auto* framebuffer = static_cast<OpenGLFramebuffer*>(desc.target);
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer->GetID());
             mTargetSize = { framebuffer->GetWidth(), framebuffer->GetHeight() };
+            mTargetFramebuffer = framebuffer;
+            mTargetSamples = framebuffer->GetSamples();
             hasDepth = framebuffer->HasDepth();
             hasStencil = framebuffer->HasStencil();
         }
@@ -64,6 +67,8 @@ namespace DH
         {
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             mTargetSize = mDisplay.GetFramebufferSize();
+            mTargetFramebuffer = nullptr;
+            mTargetSamples = 1;
         }
 
         mInPass = true;
@@ -108,6 +113,10 @@ namespace DH
         glBindVertexArray(0);
         glUseProgram(0);
 
+        if (mTargetFramebuffer != nullptr && mTargetFramebuffer->IsMultisampled())
+            mTargetFramebuffer->Resolve();
+        mTargetFramebuffer = nullptr;
+
         CheckGLErrors("OpenGLCommandList::EndRenderPass");
     }
 
@@ -136,6 +145,7 @@ namespace DH
         const auto& glPipeline = static_cast<const OpenGLGraphicsPipeline&>(pipeline);
         if (mPipeline == &glPipeline)
             return;
+        ValidatePassSampleCount(glPipeline.GetDesc(), mTargetSamples);
 
         mPipeline = &glPipeline;
         glUseProgram(glPipeline.GetProgram());

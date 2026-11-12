@@ -99,6 +99,7 @@ namespace DH
 
         bool mInPass = false;
         VkExtent2D mTargetExtent{};
+        uint32_t mTargetSamples = 1;
         std::vector<VulkanImage*> mPassColourTargets; // Offscreen targets to make sampleable
 
         const VulkanGraphicsPipeline* mPipeline = nullptr;

@@ -6,6 +6,7 @@
 #include <Metal/Metal.hpp>
 
 #include "Dahlia/Graphics/BindGroup.h"
+#include "Dahlia/Graphics/PipelineValidation.h"
 #include "Dahlia/Platform/Metal/MetalBuffer.h"
 #include "Dahlia/Platform/Metal/MetalCommandList.h"
 #include "Dahlia/Platform/Metal/MetalCommon.h"
@@ -90,14 +91,17 @@ namespace DH
             colour->setStoreAction(MTL::StoreActionStore);
             colour->setClearColor(MTL::ClearColor::Make(
               desc.clearColour.r, desc.clearColour.g, desc.clearColour.b, desc.clearColour.a));
+            return colour;
         };
-        auto setDepth = [&](MTL::Texture* texture, bool stencil, uint32_t level)
+        auto setDepth = [&](MTL::Texture* texture, bool stencil, uint32_t level, bool multisampled)
         {
+            // Multisampled depth is not resolved and only lasts for the pass
+            const MTL::StoreAction store = multisampled ? MTL::StoreActionDontCare : MTL::StoreActionStore;
             MTL::RenderPassDepthAttachmentDescriptor* depth = mPassDesc->depthAttachment();
             depth->setTexture(texture);
             depth->setLevel(level);
             depth->setLoadAction(MTLConv::ToLoadAction(desc.depthLoadOp));
-            depth->setStoreAction(MTL::StoreActionStore);
+            depth->setStoreAction(store);
             depth->setClearDepth(desc.clearDepth);
             if (stencil)
             {
@@ -105,7 +109,7 @@ namespace DH
                 st->setTexture(texture);
                 st->setLevel(level);
                 st->setLoadAction(MTLConv::ToLoadAction(desc.depthLoadOp));
-                st->setStoreAction(MTL::StoreActionStore);
+                st->setStoreAction(store);
                 st->setClearStencil(desc.clearStencil);
             }
         };
@@ -115,18 +119,31 @@ namespace DH
             auto* framebuffer = static_cast<MetalFramebuffer*>(desc.target);
             mTargetWidth = (uint32_t)framebuffer->GetWidth();
             mTargetHeight = (uint32_t)framebuffer->GetHeight();
+            mTargetSamples = framebuffer->GetSamples();
             uint32_t index = 0;
             for (const MetalFramebuffer::Attachment& colour : framebuffer->GetColourAttachments())
-                setColour(index++, colour.texture, colour.level, colour.depthPlane);
+            {
+                MTL::RenderPassColorAttachmentDescriptor* attachment =
+                  setColour(index++, colour.texture, colour.level, colour.depthPlane);
+                if (colour.resolveTexture != nullptr)
+                {
+                    // Keep the samples too, so a later pass can LoadOp::Load them
+                    attachment->setResolveTexture(colour.resolveTexture);
+                    attachment->setResolveLevel(colour.resolveLevel);
+                    attachment->setResolveDepthPlane(colour.resolveDepthPlane);
+                    attachment->setStoreAction(MTL::StoreActionStoreAndMultisampleResolve);
+                }
+            }
             if (const auto& depth = framebuffer->GetDepthAttachment())
-                setDepth(depth->texture, HasStencil(depth->format), depth->level);
+                setDepth(depth->texture, HasStencil(depth->format), depth->level, framebuffer->IsMultisampled());
         }
         else
         {
             mTargetWidth = (uint32_t)mBackBuffer->width();
             mTargetHeight = (uint32_t)mBackBuffer->height();
+            mTargetSamples = 1;
             setColour(0, mBackBuffer, 0, 0);
-            setDepth(mBackDepth, false, 0);
+            setDepth(mBackDepth, false, 0, false);
         }
 
         mEncoder = mCommandBuffer->renderCommandEncoder(mPassDesc);
@@ -166,6 +183,7 @@ namespace DH
         const auto& mtlPipeline = static_cast<const MetalGraphicsPipeline&>(pipeline);
         if (mPipeline == &mtlPipeline)
             return;
+        ValidatePassSampleCount(mtlPipeline.GetDesc(), mTargetSamples);
 
         mPipeline = &mtlPipeline;
         const GraphicsPipelineDesc& desc = mtlPipeline.GetDesc();

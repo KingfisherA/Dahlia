@@ -8,9 +8,6 @@ namespace DH
     MetalFramebuffer::MetalFramebuffer(const FramebufferSpecification& spec)
       : mSpecification(Prepare(spec))
     {
-        if (mSpecification.samples > 1)
-            throw std::invalid_argument(
-              "Multisampled framebuffers are not supported by the Metal backend yet");
         CreateAttachments();
     }
 
@@ -21,29 +18,53 @@ namespace DH
         mDepth.reset();
 
         const Dimension2D size{ mSpecification.width, mSpecification.height };
+        const auto samples = (uint32_t)mSpecification.samples;
+        const bool multisampled = samples > 1;
+
         for (const FramebufferAttachment& spec : mSpecification.attachments)
         {
             Attachment attachment;
             attachment.format = spec.format;
+            const bool depth = IsDepthFormat(spec.format);
+            sRef<MetalTexture2D> owned;
 
-            if (spec.IsExisting())
+            // The texture rendered into, or resolved into when multisampled
+            auto singleSample = [&](sRef<Texture>& owner, MTL::Texture*& texture, uint32_t& level, uint32_t& depthPlane)
             {
-                attachment.owner = spec.texture;
-                attachment.texture = AsMetalTexture(*spec.texture).GetMetalTexture();
-                attachment.level = spec.mipLevel;
-                // Metal addresses 3D slices as depth planes (array slices would use setSlice)
-                attachment.depthPlane = spec.layer;
-                mOwned.push_back(nullptr);
+                if (spec.IsExisting())
+                {
+                    owner = spec.texture;
+                    texture = AsMetalTexture(*spec.texture).GetMetalTexture();
+                    level = spec.mipLevel;
+                    // Metal addresses 3D slices as depth planes (array slices would use setSlice)
+                    depthPlane = spec.layer;
+                }
+                else
+                {
+                    owned = make<MetalTexture2D>(size, spec.format, true);
+                    owner = owned;
+                    texture = owned->GetMetalTexture();
+                }
+            };
+
+            if (!multisampled)
+            {
+                singleSample(attachment.owner, attachment.texture, attachment.level, attachment.depthPlane);
             }
             else
             {
-                auto texture = make<MetalTexture2D>(size, spec.format, true);
-                attachment.owner = texture;
-                attachment.texture = texture->GetMetalTexture();
-                mOwned.push_back(texture);
+                auto msaa = make<MetalTexture2D>(size, spec.format, true, samples);
+                attachment.owner = msaa;
+                attachment.texture = msaa->GetMetalTexture();
+                if (!depth && !spec.renderbuffer)
+                    singleSample(attachment.resolveOwner,
+                                 attachment.resolveTexture,
+                                 attachment.resolveLevel,
+                                 attachment.resolveDepthPlane);
             }
+            mOwned.push_back(owned);
 
-            if (IsDepthFormat(spec.format))
+            if (depth)
                 mDepth = attachment;
             else
                 mColourAttachments.push_back(attachment);

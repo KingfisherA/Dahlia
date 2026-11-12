@@ -16,7 +16,9 @@ namespace DH
     class MetalTexture2D;
 
     // Attachments are MetalTexture2D render targets the framebuffer creates, or existing textures
-    // (one mip level, or one depth plane of a 3D texture)
+    // (one mip level, or one depth plane of a 3D texture). Multisampled: every attachment is a
+    // multisampled texture the framebuffer owns, and colour attachments (except renderbuffers) are
+    // resolved into `resolveTexture` (owned, or the existing texture) when the pass ends.
     class DH_API MetalFramebuffer : public Framebuffer
     {
       public:
@@ -27,6 +29,12 @@ namespace DH
             uint32_t level = 0;
             uint32_t depthPlane = 0;
             Format format = Format::None;
+
+            // Multisampled colour attachments only
+            sRef<Texture> resolveOwner;
+            MTL::Texture* resolveTexture = nullptr;
+            uint32_t resolveLevel = 0;
+            uint32_t resolveDepthPlane = 0;
         };
 
         explicit MetalFramebuffer(const FramebufferSpecification& spec);
@@ -49,7 +57,9 @@ namespace DH
         void CreateAttachments();
 
         FramebufferSpecification mSpecification;
-        std::vector<sRef<MetalTexture2D>> mOwned; // Indexed like the specification (null if existing)
+        // Indexed like the specification: the texture GetAttachmentTexture returns (the resolve
+        // texture when multisampled), null if existing or not available
+        std::vector<sRef<MetalTexture2D>> mOwned;
         std::vector<Attachment> mColourAttachments;
         std::optional<Attachment> mDepth;
     };

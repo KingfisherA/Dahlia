@@ -81,6 +81,7 @@ namespace DH
         MTL::RenderPassDescriptor* mPassDesc = nullptr;
         MTL::RenderCommandEncoder* mEncoder = nullptr;
         uint32_t mTargetWidth = 0, mTargetHeight = 0;
+        uint32_t mTargetSamples = 1;
 
         const MetalGraphicsPipeline* mPipeline = nullptr;
         MTL::Buffer* mIndexBuffer = nullptr;

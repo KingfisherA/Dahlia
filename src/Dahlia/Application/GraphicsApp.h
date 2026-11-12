@@ -52,12 +52,23 @@ namespace DH {
         void PushOverlay(Layer *overlay);
 
         Framebuffer &GetViewportFramebuffer() { return *mViewportFramebuffer; }
+
+        // Recreates the viewport framebuffer with `samples` (1 = no multisampling) at the start of
+        // the next frame, then calls OnViewportRecreated so pipelines built for its layout can be
+        // rebuilt. Throws std::invalid_argument straight away if the count is not supported.
+        void SetViewportSamples(uint32_t samples);
+        [[nodiscard]] uint32_t GetViewportSamples() const;
         [[nodiscard]] const Display &GetDisplay() const { return *mWindow; }
         [[nodiscard]] constexpr double GetDeltaTime() const { return mDeltaTime; }
         [[nodiscard]] constexpr double GetTime() const { return mTime; }
 
     protected:
         virtual void OnViewportResize() {
+        }
+
+        // The viewport framebuffer was replaced (e.g. by SetViewportSamples): its layout may have
+        // changed, so recreate anything built with GetLayout() (pipelines, Text)
+        virtual void OnViewportRecreated() {
         }
 
         // Record this frame's off-screen rendering (e.g. into the viewport framebuffer). The
@@ -127,5 +138,6 @@ namespace DH {
         };
 
         uRef<InitParams> mInitParams = nullptr;
+        uint32_t mPendingViewportSamples = 0; // 0 = no change requested
     };
 }

@@ -54,6 +54,15 @@ namespace DH
         [[nodiscard]] bool IsExisting() const { return texture != nullptr; }
     };
 
+    // Multisampling (samples > 1, see GPULimits::SupportsSampleCount): the framebuffer renders
+    // into multisampled attachments it creates and keeps hidden, and resolves each colour
+    // attachment into a single sample texture when the render pass ends. That texture is what
+    // GetAttachmentTexture returns, so it can be sampled or shown with ImGui as usual. An
+    // existing colour texture becomes the resolve target. Depth is not resolved: a multisampled
+    // depth attachment only lasts for the render pass (GetAttachmentTexture returns nullptr for
+    // it) and existing depth textures cannot be used. Colour renderbuffers are not resolved either.
+    // Pipelines drawn into the framebuffer must be created with its GetLayout() so their sample
+    // count matches.
     struct DH_API FramebufferSpecification
     {
       public:
@@ -82,6 +91,8 @@ namespace DH
 
         [[nodiscard]] size_t GetWidth() const { return GetSpecification().width; }
         [[nodiscard]] size_t GetHeight() const { return GetSpecification().height; }
+        [[nodiscard]] uint32_t GetSamples() const { return (uint32_t)GetSpecification().samples; }
+        [[nodiscard]] bool IsMultisampled() const { return GetSpecification().samples > 1; }
 
         // Attachment formats, for GraphicsPipelineDesc::targetLayout
         [[nodiscard]] RenderTargetLayout GetLayout() const;

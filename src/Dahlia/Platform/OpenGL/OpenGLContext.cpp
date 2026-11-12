@@ -34,6 +34,11 @@ namespace DH
         mLimits.maxTextureSize = (uint32_t)value;
         glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS, &value);
         mLimits.maxColourAttachments = (uint32_t)value;
+        // Every power of two up to GL_MAX_SAMPLES (GL 4.1 guarantees at least 4)
+        glGetIntegerv(GL_MAX_SAMPLES, &value);
+        mLimits.supportedSampleCounts = 1;
+        for (GLint samples = 2; samples <= value && samples < 32; samples <<= 1)
+            mLimits.supportedSampleCounts |= (uint32_t)samples;
         mLimits.maxBindGroups = MAX_BIND_GROUPS;
         mLimits.maxPushConstantSize = MAX_PUSH_CONSTANT_SIZE;
 

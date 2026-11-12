@@ -20,6 +20,10 @@ namespace DH
 
         mLimits.maxTextureSize = 16384; // All Mac GPU families
         mLimits.maxColourAttachments = 8;
+        mLimits.supportedSampleCounts = 1;
+        for (uint32_t samples = 2; samples <= 8; samples <<= 1)
+            if (mDevice->supportsTextureSampleCount(samples))
+                mLimits.supportedSampleCounts |= samples;
         mLimits.maxBindGroups = MAX_BIND_GROUPS;
         mLimits.maxPushConstantSize = MAX_PUSH_CONSTANT_SIZE;
         mLimits.textureOriginBottomLeft = false;

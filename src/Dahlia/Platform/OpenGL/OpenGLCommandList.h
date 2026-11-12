@@ -12,6 +12,7 @@
 namespace DH
 {
     class Display;
+    class OpenGLFramebuffer;
     class OpenGLGraphicsPipeline;
 
     // Immediate mode: every call is executed on the GL context straight away. Vertex attribute
@@ -78,6 +79,9 @@ namespace DH
 
         bool mInPass = false;
         Dimension2D mTargetSize{ 0, 0 };
+        // Framebuffer the current pass renders into (nullptr for the back buffer)
+        OpenGLFramebuffer* mTargetFramebuffer = nullptr;
+        uint32_t mTargetSamples = 1;
         StateCache mState;
 
         const OpenGLGraphicsPipeline* mPipeline = nullptr;

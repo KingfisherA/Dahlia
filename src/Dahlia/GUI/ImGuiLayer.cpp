@@ -159,11 +159,14 @@ namespace DH {
         mRenderer->NewFrame(cmd);
         ImGui::NewFrame();
 
-        RenderDockspace();
+        mDockspaceBegun = mDockspaceEnabled;
+        if (mDockspaceBegun)
+            RenderDockspace();
     }
 
     void ImGuiLayer::End(CommandList &cmd) {
-        ImGui::End();
+        if (mDockspaceBegun)
+            ImGui::End();
 
         ImGuiIO &io = (ImGuiIO &) ImGui::GetIO();
         io.DisplaySize = ImVec2((float) mDisplay->GetWidth(), (float) mDisplay->GetHeight());

@@ -46,6 +46,12 @@ namespace DH {
 
         void RenderDockspace();
 
+        // Whether each frame opens a dock space over the whole window (with a menu bar) that the
+        // application's windows dock into (on by default). An application that lays out its own
+        // windows over the display can turn it off.
+        void SetDockspaceEnabled(bool enabled) { mDockspaceEnabled = enabled; }
+        [[nodiscard]] bool IsDockspaceEnabled() const { return mDockspaceEnabled; }
+
 
         [[nodiscard]] Context &GetContext() { return mContext; }
 
@@ -62,5 +68,8 @@ namespace DH {
 
         const Display *mDisplay;
         uRef<ImGuiRenderer> mRenderer;
+        bool mDockspaceEnabled = true;
+        // Whether this frame's dock space window was begun (so End() ends it)
+        bool mDockspaceBegun = false;
     };
 }

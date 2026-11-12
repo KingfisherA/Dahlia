@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "Dahlia/Dahlia-API.h"
@@ -88,6 +89,13 @@ namespace DH
         // Upload a sub-region of the base level. `data` must be in the texture's format.
         virtual void UpdateData(Dimension2D offset, Dimension2D size, const byte* data) = 0;
 
+        // Copy the base level into `dst` (GetReadSize() bytes): tightly packed rows, the top row
+        // first (as rendered), in the texture's storage format (RGB8 is read as RGBA8). Blocks: waits
+        // for the GPU to finish all submitted work first, so use it for screenshots and readback,
+        // not every frame. Not for depth formats.
+        virtual void ReadData(byte* dst) = 0;
+        [[nodiscard]] size_t GetReadSize() const;
+
         [[nodiscard]] virtual const Dimension2D& GetDimensions() const = 0;
 
         // Value to pass to ImGui::Image for this texture with the active ImGui renderer backend
@@ -125,6 +133,10 @@ namespace DH
     // A volume texture sampled with sampler3D (ShaderResourceType::CombinedTextureSampler3D).
     // It has a single mip level. With TextureUsage::RenderTarget each depth slice can be rendered
     // into with FramebufferAttachment{ texture, 0, slice }.
+    // Writes 8 bit pixels (tightly packed rows, top row first) as a PNG file. `channels` is 1 to 4.
+    // Returns false if it couldn't be written.
+    DH_API bool WritePNG(const std::string& path, uint32_t width, uint32_t height, uint32_t channels, const uint8_t* data);
+
     class DH_API Texture3D : public Texture
     {
       public:

@@ -52,6 +52,9 @@ namespace DH
         // Copies tightly packed `data` (in `format`) into mip 0. Leaves the image in
         // SHADER_READ_ONLY_OPTIMAL.
         void UploadRegion(Format format, VkOffset3D offset, VkExtent3D extent, const void* data);
+        // Copies a region of mip level 0 into `dst` (tightly packed, in the storage format), and
+        // returns the image to the layout it was in. Waits for the GPU to be idle first.
+        void DownloadRegion(Format format, VkOffset3D offset, VkExtent3D extent, void* dst);
 
         VkImage mImage = VK_NULL_HANDLE;
         VkDeviceMemory mMemory = VK_NULL_HANDLE;
@@ -89,6 +92,7 @@ namespace DH
 
         void GenerateMipMaps() override;
         void UpdateData(Dimension2D offset, Dimension2D size, const byte* data) override;
+        void ReadData(byte* dst) override;
 
         [[nodiscard]] const Dimension2D& GetDimensions() const override { return mDimensions; }
         [[nodiscard]] Format GetFormat() const override { return mFormat; }

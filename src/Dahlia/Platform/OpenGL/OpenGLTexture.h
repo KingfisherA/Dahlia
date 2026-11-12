@@ -43,6 +43,7 @@ namespace DH
 
         void GenerateMipMaps() override;
         void UpdateData(Dimension2D offset, Dimension2D size, const byte* data) override;
+        void ReadData(byte* dst) override;
 
         [[nodiscard]] const Dimension2D& GetDimensions() const override { return mDimensions; }
         [[nodiscard]] Format GetFormat() const override { return mFormat; }

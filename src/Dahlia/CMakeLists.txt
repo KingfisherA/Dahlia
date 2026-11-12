@@ -23,6 +23,7 @@ add_library(Dahlia SHARED
   Graphics/ShaderModule.cpp
   Graphics/Texture.cpp
   Graphics/stb/stb_image.cpp
+  Graphics/stb/stb_image_write.cpp
   GUI/Display.cpp
   GUI/ImGuiBuild.cpp
   GUI/ImGuiLayer.cpp

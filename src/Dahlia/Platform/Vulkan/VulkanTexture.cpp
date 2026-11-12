@@ -207,6 +207,47 @@ namespace DH
         vkFreeMemory(ctx->GetDevice(), stagingMemory, nullptr);
     }
 
+    void VulkanImage::DownloadRegion(Format format, VkOffset3D offset, VkExtent3D extent, void* dst)
+    {
+        auto* ctx = GPUContext::Get<VulkanGPUContext>();
+        ctx->WaitIdle();
+        const size_t byteSize =
+          (size_t)extent.width * extent.height * extent.depth * FormatByteSize(TextureStorageFormat(format));
+
+        VkBuffer staging = VK_NULL_HANDLE;
+        VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+        VulkanBuffer::CreateRaw(byteSize,
+                                VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                  VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                                staging,
+                                stagingMemory);
+
+        const VkImageLayout previous =
+          mLayout == VK_IMAGE_LAYOUT_UNDEFINED ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : mLayout;
+        ctx->SubmitImmediate(
+          [&](VkCommandBuffer cmd)
+          {
+              TransitionTo(cmd, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+
+              VkBufferImageCopy region{};
+              region.imageSubresource = { mAspect, 0, 0, 1 };
+              region.imageOffset = offset;
+              region.imageExtent = extent;
+              vkCmdCopyImageToBuffer(
+                cmd, mImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, staging, 1, &region);
+
+              TransitionTo(cmd, previous);
+          });
+
+        void* mapped = nullptr;
+        vkMapMemory(ctx->GetDevice(), stagingMemory, 0, VK_WHOLE_SIZE, 0, &mapped);
+        std::memcpy(dst, mapped, byteSize);
+        vkUnmapMemory(ctx->GetDevice(), stagingMemory);
+        vkDestroyBuffer(ctx->GetDevice(), staging, nullptr);
+        vkFreeMemory(ctx->GetDevice(), stagingMemory, nullptr);
+    }
+
     //
     VulkanTexture2D::VulkanTexture2D(const Dimension2D& dimensions,
                                      const byte* data,
@@ -291,6 +332,11 @@ namespace DH
                      { (int32_t)offset.x, (int32_t)offset.y, 0 },
                      { (uint32_t)size.x, (uint32_t)size.y, 1 },
                      data);
+    }
+
+    void VulkanTexture2D::ReadData(byte* dst)
+    {
+        DownloadRegion(mFormat, { 0, 0, 0 }, { (uint32_t)mDimensions.x, (uint32_t)mDimensions.y, 1 }, dst);
     }
 
     void VulkanTexture2D::RecordMipGeneration(VkCommandBuffer cmd)

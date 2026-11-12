@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <vector>
 
+#include "Dahlia/Graphics/FormatConversion.h"
 #include "Dahlia/Platform/OpenGL/OpenGLTexture.h"
 #include "Dahlia/Platform/OpenGL/OpenGLTypes.h"
 
@@ -118,6 +121,34 @@ namespace DH
                         glFormat.pixelType,
                         data);
         glBindTexture(GL_TEXTURE_2D, 0);
+    }
+
+    void OpenGLTexture2D::ReadData(byte* dst)
+    {
+        // RGB textures are read as RGBA, as the other backends store them
+        GL::TextureFormat glFormat = GL::ToTextureFormat(TextureStorageFormat(mFormat));
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, mTexID);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glGetTexImage(GL_TEXTURE_2D, 0, glFormat.pixelFormat, glFormat.pixelType, dst);
+        glBindTexture(GL_TEXTURE_2D, 0);
+
+        // Rendered images are stored bottom row first (OpenGL's window origin): flip them to
+        // read top row first, as the other backends do
+        if (mUsage != TextureUsage::Sampled)
+        {
+            const size_t rowSize = mDimensions.x * FormatByteSize(TextureStorageFormat(mFormat));
+            std::vector<byte> row(rowSize);
+            for (size_t y = 0; y < mDimensions.y / 2; y++)
+            {
+                byte* top = dst + y * rowSize;
+                byte* bottom = dst + (mDimensions.y - 1 - y) * rowSize;
+                std::memcpy(row.data(), top, rowSize);
+                std::memcpy(top, bottom, rowSize);
+                std::memcpy(bottom, row.data(), rowSize);
+            }
+        }
     }
 
     void* OpenGLTexture2D::GetNativeHandle() const

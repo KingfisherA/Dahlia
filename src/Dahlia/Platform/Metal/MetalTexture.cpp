@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
+#include "Dahlia/Graphics/FormatConversion.h"
 #include "Dahlia/Platform/Metal/MetalCommon.h"
 #include "Dahlia/Platform/Metal/MetalContext.h"
 #include "Dahlia/Platform/Metal/MetalTexture.h"
@@ -134,6 +136,32 @@ namespace DH
 
         mTexture->replaceRegion(
           MTL::Region::Make2D(offset.x, offset.y, size.x, size.y), 0, source, bytesPerRow);
+    }
+
+    void MetalTexture2D::ReadData(byte* dst)
+    {
+        auto* ctx = GPUContext::Get<MetalGPUContext>();
+        ctx->WaitIdle();
+
+        // Render targets are private to the GPU: copy through a buffer the CPU can read
+        const size_t bytesPerRow = mDimensions.x * FormatByteSize(TextureStorageFormat(mFormat));
+        const size_t size = bytesPerRow * mDimensions.y;
+        MTL::Buffer* buffer = ctx->GetMetalDevice()->newBuffer(size, MTL::ResourceStorageModeShared);
+        ctx->SubmitBlit(
+          [&](MTL::BlitCommandEncoder* blit)
+          {
+              blit->copyFromTexture(mTexture,
+                                    0,
+                                    0,
+                                    MTL::Origin::Make(0, 0, 0),
+                                    MTL::Size::Make(mDimensions.x, mDimensions.y, 1),
+                                    buffer,
+                                    0,
+                                    bytesPerRow,
+                                    size);
+          });
+        std::memcpy(dst, buffer->contents(), size);
+        buffer->release();
     }
 
     void MetalTexture2D::GenerateMipMaps()

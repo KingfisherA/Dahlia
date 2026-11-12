@@ -2,6 +2,7 @@
 #include <stdexcept>
 
 #include "Dahlia/Graphics/Texture.h"
+#include "Dahlia/Graphics/FormatConversion.h"
 #include "Dahlia/Graphics/stb/stb_image.h"
 #include "Dahlia/Platform/GPUContext.h"
 #include "Dahlia/Platform/OpenGL/OpenGLTexture.h"
@@ -179,4 +180,9 @@ namespace DH
     }
 
 #pragma endregion
+
+    size_t Texture2D::GetReadSize() const
+    {
+        return (size_t)GetDimensions().x * GetDimensions().y * FormatByteSize(TextureStorageFormat(GetFormat()));
+    }
 }

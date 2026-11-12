@@ -16,4 +16,8 @@ namespace DH::Strings
 								   const std::string_view seperator);
 
 	DH_API void FindAll(const std::string_view str, const std::string_view searchPhrase, std::vector<size_t> &results);
+
+	// Decodes UTF-8 into code points. Malformed or truncated sequences, overlong encodings,
+	// surrogates and values above U+10FFFF each decode to U+FFFD (the replacement character).
+	DH_API std::u32string DecodeUTF8(const std::string_view utf8);
 }

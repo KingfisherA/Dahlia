@@ -1,6 +1,6 @@
 # Third party libraries vendored as git submodules
 
-foreach(FILE ImGui/imgui.h SPIRV-Cross/CMakeLists.txt)
+foreach(FILE ImGui/imgui.h SPIRV-Cross/CMakeLists.txt msdfgen/CMakeLists.txt)
   if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${FILE})
     message(FATAL_ERROR
       "Libraries/${FILE} is missing. Run: git submodule update --init --recursive")
@@ -39,3 +39,16 @@ set(SPIRV_CROSS_SHARED OFF CACHE BOOL "" FORCE)
 set(SPIRV_CROSS_STATIC ON CACHE BOOL "" FORCE)
 set(SPIRV_CROSS_SKIP_INSTALL ON CACHE BOOL "" FORCE)
 add_subdirectory(SPIRV-Cross EXCLUDE_FROM_ALL)
+
+# ---- msdfgen --------------------------------------------------------------------------------------
+# Multi-channel signed distance field glyphs for text (GUI/Text.cpp). Only the dependency free core
+# is built; glyph outlines come from Dahlia's own FreeType.
+set(MSDFGEN_CORE_ONLY ON CACHE BOOL "" FORCE)
+set(MSDFGEN_BUILD_STANDALONE OFF CACHE BOOL "" FORCE)
+set(MSDFGEN_USE_VCPKG OFF CACHE BOOL "" FORCE)
+set(MSDFGEN_USE_SKIA OFF CACHE BOOL "" FORCE)
+set(MSDFGEN_USE_OPENMP OFF CACHE BOOL "" FORCE)
+set(MSDFGEN_INSTALL OFF CACHE BOOL "" FORCE)
+# Match the shared MSVC runtime the rest of Dahlia uses
+set(MSDFGEN_DYNAMIC_RUNTIME ON CACHE BOOL "" FORCE)
+add_subdirectory(msdfgen EXCLUDE_FROM_ALL)

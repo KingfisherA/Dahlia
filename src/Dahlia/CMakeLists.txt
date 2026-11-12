@@ -78,6 +78,7 @@ target_link_libraries(Dahlia
     OpenGL::GL
     $<IF:$<TARGET_EXISTS:GLEW::glew_s>,GLEW::glew_s,GLEW::GLEW>
     Freetype::Freetype
+    msdfgen::msdfgen-core
     spirv-cross-glsl
     spirv-cross-core
 )

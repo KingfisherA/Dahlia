@@ -208,12 +208,12 @@ namespace DH::InfoApplication
         desc.raster.polygonMode = PolygonMode::Lines;
         mWireframePipeline = GraphicsPipeline::Create(desc);
 
-        mUbuntuLight = mFontManager.CreateFontAtlas(Res::FontRes::GetDefaultFont(), 80.0f);
+        mUbuntuLight = mFontManager.CreateFontAtlas(Res::FontRes::GetDefaultFont(), 48);
 
+        // Text space is the viewport in pixels (see OnRender), y down
         mText = Text::Create(mViewportFramebuffer->GetLayout());
-        mText->SetScaling(mWindow->GetContentScaling().x * 0.3f);
         mText->AddText("Example Graphics Engine Application",
-                       { glm::vec3{ -1.0f, -0.95f, 2.0f }, TextLayoutInfo::Alignment::Left });
+                       { .position = { 16.0f, 12.0f }, .size = 36.0f, .colour = { 1.0f, 1.0f, 1.0f, 1.0f } });
         mText->LayoutText(*mUbuntuLight);
 
         InitComputeTest();
@@ -464,9 +464,14 @@ namespace DH::InfoApplication
         cmd.PushConstants(pushConstants);
         mSurfaceMesh->Draw(cmd);
 
-        float aspect =
-          (float)mViewportFramebuffer->GetWidth() / (float)mViewportFramebuffer->GetHeight();
-        mText->DrawText(cmd, glm::ortho(-aspect, aspect, 1.0f, -1.0f, 0.1f, 100.0f));
+        // Text space is the viewport in pixels, origin at the top left
+        mText->DrawText(cmd,
+                        glm::ortho(0.0f,
+                                   (float)mViewportFramebuffer->GetWidth(),
+                                   (float)mViewportFramebuffer->GetHeight(),
+                                   0.0f,
+                                   -1.0f,
+                                   1.0f));
 
         cmd.EndRenderPass();
     }

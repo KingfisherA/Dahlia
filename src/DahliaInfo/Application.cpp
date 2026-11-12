@@ -2,6 +2,7 @@
 
 #include <ImGui/imgui.h>
 #include <filesystem>
+#include <stdexcept>
 #include <string_view>
 #include <vector>
 #define GLM_RADIANS
@@ -38,12 +39,24 @@ main(int argc, char** argv)
 {
     // Choose the backend with --vulkan or --metal; the default is OpenGL 4.1. Every backend
     // follows OpenGL's conventions, so the application code is identical for all of them.
+    //   --samples <n>       viewport MSAA sample count (1 = off, default 4)
+    //   --capture <file>    write the viewport to a PNG after a few frames, then exit
     DH::GraphicsAPI api = DH::GraphicsAPI::OpenGL;
     uint32_t major = 4, minor = 1;
+    uint32_t samples = 0;
+    std::string capturePath;
     for (int i = 1; i < argc; i++)
     {
         const std::string_view arg = argv[i];
-        if (arg == "--vulkan")
+        if (arg == "--samples" && i + 1 < argc)
+        {
+            samples = (uint32_t)std::stoul(argv[++i]);
+        }
+        else if (arg == "--capture" && i + 1 < argc)
+        {
+            capturePath = argv[++i];
+        }
+        else if (arg == "--vulkan")
         {
             api = DH::GraphicsAPI::Vulkan;
             major = 1;
@@ -65,6 +78,19 @@ main(int argc, char** argv)
         DH_FATAL(main, "Failed to initialise application")
         return 1;
     }
+    if (samples != 0)
+    {
+        try
+        {
+            app.SetViewportSamples(samples);
+        }
+        catch (const std::invalid_argument& e)
+        {
+            DH_WARN(main, e.what() << "; keeping " << app.GetViewportSamples() << "x")
+        }
+    }
+    if (!capturePath.empty())
+        app.CaptureViewport(capturePath);
     app.Run();
 
     return 0;
@@ -128,7 +154,7 @@ namespace DH::InfoApplication
                     600,
                     FramebufferSpecification{ 800,
                                               600,
-                                              1,
+                                              4, // 4x MSAA (every backend supports it)
                                               { FramebufferAttachment(Format::RGBA8),
                                                 FramebufferAttachment(Format::D24S8) } })
     {
@@ -161,6 +187,57 @@ namespace DH::InfoApplication
         UpdateProjectionMatrix();
     }
 
+    void Application::OnViewportRecreated()
+    {
+        GraphicsApp::OnViewportRecreated();
+        // The pipelines and text were built for the old framebuffer's sample count
+        CreatePipelines();
+        UpdateProjectionMatrix();
+    }
+
+    void Application::CreatePipelines()
+    {
+        GraphicsPipelineDesc desc;
+        desc.vertexShader =
+          ShaderModule::Create(ShaderStage::Vertex, Res::ShaderSources::GetColourDiffuseVert());
+        desc.fragmentShader =
+          ShaderModule::Create(ShaderStage::Fragment, Res::ShaderSources::GetColourDiffuseFrag());
+        // The shader only reads positions (location 0)
+        desc.vertexBindings = { mSurfaceMesh->GetVertexBindings().front() };
+        desc.vertexAttributes = { mSurfaceMesh->GetVertexAttributes().front() };
+        desc.depth = { true, true, CompareOp::Less };
+        desc.targetLayout = mViewportFramebuffer->GetLayout();
+        desc.bindGroupLayouts = { mMaterialLayout };
+        desc.pushConstantSize = sizeof(SurfacePushConstants);
+
+        mSolidPipeline = GraphicsPipeline::Create(desc);
+        desc.raster.polygonMode = PolygonMode::Lines;
+        mWireframePipeline = GraphicsPipeline::Create(desc);
+
+        mText = Text::Create(mViewportFramebuffer->GetLayout());
+        LayoutDemoText();
+    }
+
+    void Application::LayoutDemoText()
+    {
+        // Text space is the viewport in pixels (see OnRender), y down
+        mText->ClearText();
+        mText->AddText("Example Graphics Engine Application",
+                       { .position = { 16.0f, 12.0f }, .size = 36.0f, .colour = { 1.0f, 1.0f, 1.0f, 1.0f } });
+
+        TextLayoutInfo paragraph;
+        paragraph.position = { 16.0f, 64.0f };
+        paragraph.size = mTextSize;
+        paragraph.maxWidth = mTextWrapWidth;
+        paragraph.alignment = (TextLayoutInfo::Alignment)mTextAlignment;
+        paragraph.colour = { 1.0f, 0.85f, 0.4f, 1.0f };
+        mText->AddText("Multi-channel signed distance field text stays sharp at any size, corners "
+                       "included. Change the size, wrap width and alignment in Scene Information.\n"
+                       "UTF-8: caf\u00e9, na\u00efve, \u00a3 \u20ac \u00b5 \u00b0 \u00e6\u00f8\u00e5",
+                       paragraph);
+        mText->LayoutText(*mUbuntuLight);
+    }
+
     bool Application::OnInit()
     {
         GRAPHICS_APP_INIT_IMGUI_CTX
@@ -186,35 +263,18 @@ namespace DH::InfoApplication
         const MaterialUniforms material{};
         mMaterialBuffer =
           Buffer::Create({ sizeof(MaterialUniforms), BufferUsage::Uniform }, &material);
-        sRef<BindGroupLayout> materialLayout = BindGroupLayout::Create(
+        mMaterialLayout = BindGroupLayout::Create(
           { { 0, ShaderResourceType::UniformBuffer, ShaderStage::Fragment } });
         mMaterialGroup =
-          BindGroup::Create(materialLayout, { BindGroupEntry::UniformBuffer(0, mMaterialBuffer) });
+          BindGroup::Create(mMaterialLayout, { BindGroupEntry::UniformBuffer(0, mMaterialBuffer) });
 
-        GraphicsPipelineDesc desc;
-        desc.vertexShader =
-          ShaderModule::Create(ShaderStage::Vertex, Res::ShaderSources::GetColourDiffuseVert());
-        desc.fragmentShader =
-          ShaderModule::Create(ShaderStage::Fragment, Res::ShaderSources::GetColourDiffuseFrag());
-        // The shader only reads positions (location 0)
-        desc.vertexBindings = { mSurfaceMesh->GetVertexBindings().front() };
-        desc.vertexAttributes = { mSurfaceMesh->GetVertexAttributes().front() };
-        desc.depth = { true, true, CompareOp::Less };
-        desc.targetLayout = mViewportFramebuffer->GetLayout();
-        desc.bindGroupLayouts = { materialLayout };
-        desc.pushConstantSize = sizeof(SurfacePushConstants);
+        // Glyphs outside ASCII used by the demo text
+        mUbuntuLight = mFontManager.CreateFontAtlas(
+          Res::FontRes::GetDefaultFont(),
+          48,
+          std::string(FontManager::ASCII_GLYPH_SET) + "\u00e9\u00ef\u00a3\u20ac\u00b5\u00b0\u00e6\u00f8\u00e5");
 
-        mSolidPipeline = GraphicsPipeline::Create(desc);
-        desc.raster.polygonMode = PolygonMode::Lines;
-        mWireframePipeline = GraphicsPipeline::Create(desc);
-
-        mUbuntuLight = mFontManager.CreateFontAtlas(Res::FontRes::GetDefaultFont(), 48);
-
-        // Text space is the viewport in pixels (see OnRender), y down
-        mText = Text::Create(mViewportFramebuffer->GetLayout());
-        mText->AddText("Example Graphics Engine Application",
-                       { .position = { 16.0f, 12.0f }, .size = 36.0f, .colour = { 1.0f, 1.0f, 1.0f, 1.0f } });
-        mText->LayoutText(*mUbuntuLight);
+        CreatePipelines();
 
         InitComputeTest();
 
@@ -388,6 +448,7 @@ namespace DH::InfoApplication
         mComputeBuffer.reset();
         mComputePipeline.reset();
         mMaterialGroup.reset();
+        mMaterialLayout.reset();
         mMaterialBuffer.reset();
         mSolidPipeline.reset();
         mWireframePipeline.reset();
@@ -420,8 +481,32 @@ namespace DH::InfoApplication
         return true;
     }
 
+    void Application::CaptureViewport(const std::string& path)
+    {
+        mCapturePath = path;
+        mCaptureFrame = 0;
+    }
+
     void Application::OnRender(CommandList& cmd)
     {
+        // A few frames in, so the viewport has its final size. ReadData waits for the previous
+        // frame, whose resolved image is read.
+        if (!mCapturePath.empty() && ++mCaptureFrame == 10)
+        {
+            sRef<Texture2D> texture = mViewportFramebuffer->GetAttachmentTexture(0);
+            std::vector<uint8_t> pixels(texture->GetReadSize());
+            texture->ReadData(pixels.data());
+            const bool written = WritePNG(mCapturePath,
+                                          (uint32_t)texture->GetWidth(),
+                                          (uint32_t)texture->GetHeight(),
+                                          4,
+                                          pixels.data());
+            DH_LOG(BrightGreen, DH::InfoApplication,
+                   (written ? "Captured the viewport (" : "Could not write ")
+                     << mCapturePath << (written ? ", " + std::to_string(mViewportFramebuffer->GetSamples()) + "x MSAA)" : ""));
+            mIsRunning = false;
+        }
+
         // W/A/S/D move the camera relative to where it is looking, while the viewport is focused and
         // no text is being typed
         if (mIsViewportFocused && !ImGui::GetIO().WantTextInput)
@@ -580,6 +665,38 @@ namespace DH::InfoApplication
                                         (float)mStorageImage->GetHeight() * 4.0f));
                 }
             }
+        }
+
+        if (ImGui::CollapsingHeader("Rendering", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            // Applied by GraphicsApp at the start of the next frame (see OnViewportRecreated)
+            const GPULimits& limits = GPUContext::Get()->GetLimits();
+            const uint32_t current = GetViewportSamples();
+            const std::string preview = current == 1 ? "Off" : std::to_string(current) + "x";
+            if (ImGui::BeginCombo("MSAA", preview.c_str()))
+            {
+                for (uint32_t samples = 1; samples <= 16; samples <<= 1)
+                {
+                    if (!limits.SupportsSampleCount(samples))
+                        continue;
+                    const std::string label = samples == 1 ? "Off" : std::to_string(samples) + "x";
+                    if (ImGui::Selectable(label.c_str(), samples == current))
+                        SetViewportSamples(samples);
+                }
+                ImGui::EndCombo();
+            }
+        }
+
+        if (ImGui::CollapsingHeader("Text", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            bool changed = ImGui::SliderFloat("Size", &mTextSize, 6.0f, 160.0f, "%.0f px");
+            changed |= ImGui::SliderFloat("Wrap width", &mTextWrapWidth, 0.0f, 1200.0f, "%.0f px");
+            constexpr const char* ALIGNMENTS[] = { "Left", "Centre", "Right", "Justify" };
+            changed |= ImGui::Combo("Alignment", &mTextAlignment, ALIGNMENTS, IM_ARRAYSIZE(ALIGNMENTS));
+            if (changed)
+                LayoutDemoText();
+            ImGui::Text("Glyphs: %zu, atlas %zux%zu", mText->GetGlyphCount(),
+                        mUbuntuLight->GetDimensions().x, mUbuntuLight->GetDimensions().y);
         }
 
         if (ImGui::CollapsingHeader("Frame Information", ImGuiTreeNodeFlags_DefaultOpen))

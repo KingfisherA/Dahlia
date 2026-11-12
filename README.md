@@ -20,7 +20,8 @@ Each backend follows OpenGL's conventions, so application code is the same which
 used. Shaders are written once as Vulkan-style GLSL (`#version 450`) and compiled offline to SPIR-V
 with `glslc`. At load time, [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) translates
 them to GLSL 410 for OpenGL or MSL for Metal. The engine also includes
-[Dear ImGui](https://github.com/ocornut/imgui) (docking branch) for UI, FreeType text rendering,
+[Dear ImGui](https://github.com/ocornut/imgui) (docking branch) for UI, multi-channel signed
+distance field text ([msdfgen](https://github.com/Chlumsky/msdfgen) and FreeType), MSAA,
 2D/3D cameras and a layer stack.
 
 **DahliaInfo** is the demo application. It renders a scene and shows the active renderer, vendor,
@@ -61,6 +62,55 @@ Barriers are inserted automatically. Draws and dispatches recorded after a dispa
 writes, and `Buffer::Read` returns them. DahliaInfo runs a compute self-test at startup and shows
 the result in its *Scene Information* panel.
 
+## Multisampling (MSAA)
+
+Set `FramebufferSpecification::samples` to 2, 4 or 8 (check
+`GPULimits::SupportsSampleCount`; 4 is available everywhere). The framebuffer renders into hidden
+multisampled attachments and resolves its colour attachments when the render pass ends.
+`GetAttachmentTexture()` returns the resolved single sample texture, so you can sample it, show it with
+`ImGui::Image` or read it back as usual.
+
+```cpp
+auto fb = Framebuffer::Create({ 1280, 720, 4, { FramebufferAttachment(Format::RGBA8),
+                                                FramebufferAttachment(Format::D24S8) } });
+desc.targetLayout = fb->GetLayout(); // Pipelines must match the framebuffer's sample count
+```
+
+- An existing colour texture attached to a multisampled framebuffer is the resolve target.
+- Multisampled depth is not resolved. It only lasts for the render pass, and existing depth
+  textures can't be attached.
+- Binding a pipeline whose sample count differs from the render pass target throws.
+- `GraphicsApp::SetViewportSamples(n)` recreates the viewport framebuffer between frames, then
+  calls `OnViewportRecreated()` so you can rebuild pipelines. DahliaInfo uses 4x by default and
+  has an MSAA selector in *Scene Information*.
+
+## Text
+
+`FontManager` builds glyph atlases from any FreeType font, and `Text` draws them in one instanced
+draw call. The default `GlyphRenderingMode::MSDF` generates a multi-channel signed distance field
+(MTSDF) with msdfgen. It stays sharp, corners included, at any size, so one atlas at about 48 px per em
+covers every text size. `GlyphRenderingMode::Bitmap` produces plain anti-aliased coverage bitmaps.
+
+```cpp
+FontManager fonts;
+auto atlas = fonts.CreateFontAtlas(Font("MyFont.ttf"), 48); // UTF-8 glyph set, ASCII by default
+
+auto text = Text::Create(framebuffer->GetLayout());
+text->AddText("Hello, world!", { .position = { 16, 16 }, .size = 32, .maxWidth = 400,
+                                 .colour = { 1, 1, 1, 1 },
+                                 .alignment = TextLayoutInfo::Alignment::Centre });
+text->LayoutText(*atlas);
+// In a render pass: text space here is the target in pixels, y down
+text->DrawText(cmd, glm::ortho(0.0f, width, height, 0.0f, -1.0f, 1.0f));
+```
+
+- Layout works in em units, scaled by `size`.
+- Lines break at `\n`, and at word boundaries when `maxWidth` is set.
+- Alignment can be left, centre, right or justified.
+- Kerning comes from the font's `kern` table. Fonts that only have GPOS kerning are not kerned.
+- `FontManager::MeasureText` returns the size of the laid out box.
+- Code points missing from the atlas fall back to U+FFFD or `?`.
+
 ## Requirements
 
 - CMake 3.24 or newer, and Ninja
@@ -78,7 +128,7 @@ brew install cmake ninja shaderc boost glfw glm glew freetype vulkan-loader
 
 ## Getting the source
 
-ImGui and SPIRV-Cross are git submodules:
+ImGui, SPIRV-Cross and msdfgen are git submodules:
 
 ```sh
 git clone --recursive https://github.com/KingfisherA/GraphicsEngine.git Dahlia
@@ -140,6 +190,9 @@ editing the SVG, run `Scripts/MakeIcns.sh` (needs Inkscape or `librsvg`).
 ./build/DahliaInfo/DahliaInfo --metal    # Metal
 ```
 
+`--samples <n>` sets the viewport's MSAA sample count, and `--capture <file.png>` writes the viewport
+to a PNG after a few frames and exits.
+
 ## Using Dahlia in another project
 
 ```cmake
@@ -160,7 +213,7 @@ cmake/                  CMake helpers (shader compilation, target defaults, app 
 src/Dahlia/             Engine sources and CMakeLists.txt
 src/DahliaInfo/         Demo application and CMakeLists.txt
 Shaders/                Engine shaders (Vulkan GLSL, compiled to SPIR-V at build time)
-Libraries/              Git submodules (ImGui, SPIRV-Cross) and their build script
+Libraries/              Git submodules (ImGui, SPIRV-Cross, msdfgen) and their build script
 Icons/                  Dahlia icon (SVG source and generated .icns)
 Scripts/                Configure and helper scripts
 ```

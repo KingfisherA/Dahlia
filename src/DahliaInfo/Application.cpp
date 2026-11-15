@@ -41,7 +41,14 @@ main(int argc, char** argv)
     // follows OpenGL's conventions, so the application code is identical for all of them.
     //   --samples <n>       viewport MSAA sample count (1 = off, default 4)
     //   --capture <file>    write the viewport to a PNG after a few frames, then exit
-    DH::GraphicsAPI api = DH::GraphicsAPI::OpenGL;
+    DH::GraphicsAPI api = []()
+    {
+#if defined(__APPLE__)
+        return DH::GraphicsAPI::Metal;
+#else
+        return DH::GraphicsAPI::OpenGL;
+#endif
+    }();
     uint32_t major = 4, minor = 1;
     uint32_t samples = 0;
     std::string capturePath;
@@ -120,7 +127,8 @@ namespace DH::InfoApplication
         uint32_t multiplier;
         uint32_t count;
     };
-    constexpr uint32_t COMPUTE_TEST_COUNT = 1000; // Deliberately not a multiple of the workgroup size
+    constexpr uint32_t COMPUTE_TEST_COUNT =
+      1000; // Deliberately not a multiple of the workgroup size
     constexpr uint32_t COMPUTE_TEST_IMMEDIATE_MULTIPLIER = 3;
     constexpr uint32_t COMPUTE_TEST_FRAME_MULTIPLIER = 7;
 
@@ -222,8 +230,9 @@ namespace DH::InfoApplication
     {
         // Text space is the viewport in pixels (see OnRender), y down
         mText->ClearText();
-        mText->AddText("Example Graphics Engine Application",
-                       { .position = { 16.0f, 12.0f }, .size = 36.0f, .colour = { 1.0f, 1.0f, 1.0f, 1.0f } });
+        mText->AddText(
+          "Example Graphics Engine Application",
+          { .position = { 16.0f, 12.0f }, .size = 36.0f, .colour = { 1.0f, 1.0f, 1.0f, 1.0f } });
 
         TextLayoutInfo paragraph;
         paragraph.position = { 16.0f, 64.0f };
@@ -231,10 +240,11 @@ namespace DH::InfoApplication
         paragraph.maxWidth = mTextWrapWidth;
         paragraph.alignment = (TextLayoutInfo::Alignment)mTextAlignment;
         paragraph.colour = { 1.0f, 0.85f, 0.4f, 1.0f };
-        mText->AddText("Multi-channel signed distance field text stays sharp at any size, corners "
-                       "included. Change the size, wrap width and alignment in Scene Information.\n"
-                       "UTF-8: caf\u00e9, na\u00efve, \u00a3 \u20ac \u00b5 \u00b0 \u00e6\u00f8\u00e5",
-                       paragraph);
+        mText->AddText(
+          "Multi-channel signed distance field text stays sharp at any size, corners "
+          "included. Change the size, wrap width and alignment in Scene Information.\n"
+          "UTF-8: caf\u00e9, na\u00efve, \u00a3 \u20ac \u00b5 \u00b0 \u00e6\u00f8\u00e5",
+          paragraph);
         mText->LayoutText(*mUbuntuLight);
     }
 
@@ -269,10 +279,11 @@ namespace DH::InfoApplication
           BindGroup::Create(mMaterialLayout, { BindGroupEntry::UniformBuffer(0, mMaterialBuffer) });
 
         // Glyphs outside ASCII used by the demo text
-        mUbuntuLight = mFontManager.CreateFontAtlas(
-          Res::FontRes::GetDefaultFont(),
-          48,
-          std::string(FontManager::ASCII_GLYPH_SET) + "\u00e9\u00ef\u00a3\u20ac\u00b5\u00b0\u00e6\u00f8\u00e5");
+        mUbuntuLight =
+          mFontManager.CreateFontAtlas(Res::FontRes::GetDefaultFont(),
+                                       48,
+                                       std::string(FontManager::ASCII_GLYPH_SET) +
+                                         "\u00e9\u00ef\u00a3\u20ac\u00b5\u00b0\u00e6\u00f8\u00e5");
 
         CreatePipelines();
 
@@ -294,7 +305,8 @@ namespace DH::InfoApplication
           { COMPUTE_TEST_COUNT * sizeof(uint32_t), BufferUsage::Storage, BufferMemory::Static });
         sRef<BindGroupLayout> layout = BindGroupLayout::Create(
           { { 0, ShaderResourceType::StorageBuffer, ShaderStage::Compute } });
-        mComputeGroup = BindGroup::Create(layout, { BindGroupEntry::StorageBuffer(0, mComputeBuffer) });
+        mComputeGroup =
+          BindGroup::Create(layout, { BindGroupEntry::StorageBuffer(0, mComputeBuffer) });
 
         ComputePipelineDesc desc;
         desc.computeShader = ShaderModule::Create(ShaderStage::Compute, FILL_BUFFER_SPIRV);
@@ -302,8 +314,8 @@ namespace DH::InfoApplication
         desc.pushConstantSize = sizeof(FillBufferPushConstants);
         mComputePipeline = ComputePipeline::Create(desc);
 
-        GPUContext::Get()->SubmitCompute([this](CommandList& cmd)
-                                         { RecordComputeTest(cmd, COMPUTE_TEST_IMMEDIATE_MULTIPLIER); });
+        GPUContext::Get()->SubmitCompute(
+          [this](CommandList& cmd) { RecordComputeTest(cmd, COMPUTE_TEST_IMMEDIATE_MULTIPLIER); });
 
         const bool passed = CheckComputeTest(COMPUTE_TEST_IMMEDIATE_MULTIPLIER);
         if (passed)
@@ -346,20 +358,22 @@ namespace DH::InfoApplication
         sRef<BindGroupLayout> writeLayout = BindGroupLayout::Create(
           { { 0, ShaderResourceType::StorageImage, ShaderStage::Compute },
             { 1, ShaderResourceType::StorageImage3D, ShaderStage::Compute } });
-        sRef<BindGroup> writeGroup = BindGroup::Create(
-          writeLayout,
-          { BindGroupEntry::StorageImage(0, mStorageImage), BindGroupEntry::StorageImage(1, image3D) });
+        sRef<BindGroup> writeGroup =
+          BindGroup::Create(writeLayout,
+                            { BindGroupEntry::StorageImage(0, mStorageImage),
+                              BindGroupEntry::StorageImage(1, image3D) });
 
         sRef<BindGroupLayout> readLayout = BindGroupLayout::Create(
           { { 0, ShaderResourceType::CombinedTextureSampler, ShaderStage::Compute },
             { 1, ShaderResourceType::CombinedTextureSampler3D, ShaderStage::Compute },
             { 2, ShaderResourceType::StorageBuffer, ShaderStage::Compute },
             { 3, ShaderResourceType::StorageBuffer, ShaderStage::Compute } });
-        sRef<BindGroup> readGroup = BindGroup::Create(readLayout,
-                                                      { BindGroupEntry::TextureSampler(0, mStorageImage, sampler),
-                                                        BindGroupEntry::TextureSampler(1, image3D, sampler),
-                                                        BindGroupEntry::StorageBuffer(2, out2D),
-                                                        BindGroupEntry::StorageBuffer(3, out3D) });
+        sRef<BindGroup> readGroup =
+          BindGroup::Create(readLayout,
+                            { BindGroupEntry::TextureSampler(0, mStorageImage, sampler),
+                              BindGroupEntry::TextureSampler(1, image3D, sampler),
+                              BindGroupEntry::StorageBuffer(2, out2D),
+                              BindGroupEntry::StorageBuffer(3, out3D) });
 
         ComputePipelineDesc desc;
         desc.pushConstantSize = sizeof(ImageTestPushConstants);
@@ -501,17 +515,24 @@ namespace DH::InfoApplication
                                           (uint32_t)texture->GetHeight(),
                                           4,
                                           pixels.data());
-            DH_LOG(BrightGreen, DH::InfoApplication,
+            DH_LOG(BrightGreen,
+                   DH::InfoApplication,
                    (written ? "Captured the viewport (" : "Could not write ")
-                     << mCapturePath << (written ? ", " + std::to_string(mViewportFramebuffer->GetSamples()) + "x MSAA)" : ""));
+                     << mCapturePath
+                     << (written
+                           ? ", " + std::to_string(mViewportFramebuffer->GetSamples()) + "x MSAA)"
+                           : ""));
             mIsRunning = false;
         }
 
-        // W/A/S/D move the camera relative to where it is looking, while the viewport is focused and
-        // no text is being typed
+        // W/A/S/D move the camera relative to where it is looking, while the viewport is focused
+        // and no text is being typed
         if (mIsViewportFocused && !ImGui::GetIO().WantTextInput)
-            mCam.UpdateKeyMovement(IsKeyHeld(KeyCode::K_W), IsKeyHeld(KeyCode::K_S), IsKeyHeld(KeyCode::K_A),
-                                   IsKeyHeld(KeyCode::K_D), (float)mDeltaTime);
+            mCam.UpdateKeyMovement(IsKeyHeld(KeyCode::K_W),
+                                   IsKeyHeld(KeyCode::K_S),
+                                   IsKeyHeld(KeyCode::K_A),
+                                   IsKeyHeld(KeyCode::K_D),
+                                   (float)mDeltaTime);
         mCam.UpdateCamera((float)mDeltaTime);
 
         // In-frame compute self-test: dispatched before the render pass on the first frame and
@@ -646,11 +667,19 @@ namespace DH::InfoApplication
             const char* compute = "not supported";
             switch (mComputeState)
             {
-                case ComputeTestState::Unsupported: compute = "not supported"; break;
-                case ComputeTestState::Failed: compute = "self-test FAILED"; break;
+                case ComputeTestState::Unsupported:
+                    compute = "not supported";
+                    break;
+                case ComputeTestState::Failed:
+                    compute = "self-test FAILED";
+                    break;
                 case ComputeTestState::ImmediatePassed:
-                case ComputeTestState::FramePending: compute = "supported (testing)"; break;
-                case ComputeTestState::Passed: compute = "supported, self-tests passed"; break;
+                case ComputeTestState::FramePending:
+                    compute = "supported (testing)";
+                    break;
+                case ComputeTestState::Passed:
+                    compute = "supported, self-tests passed";
+                    break;
             }
             ImGui::Text("Compute: %s", compute);
             if (mComputeState != ComputeTestState::Unsupported)
@@ -692,11 +721,14 @@ namespace DH::InfoApplication
             bool changed = ImGui::SliderFloat("Size", &mTextSize, 6.0f, 160.0f, "%.0f px");
             changed |= ImGui::SliderFloat("Wrap width", &mTextWrapWidth, 0.0f, 1200.0f, "%.0f px");
             constexpr const char* ALIGNMENTS[] = { "Left", "Centre", "Right", "Justify" };
-            changed |= ImGui::Combo("Alignment", &mTextAlignment, ALIGNMENTS, IM_ARRAYSIZE(ALIGNMENTS));
+            changed |=
+              ImGui::Combo("Alignment", &mTextAlignment, ALIGNMENTS, IM_ARRAYSIZE(ALIGNMENTS));
             if (changed)
                 LayoutDemoText();
-            ImGui::Text("Glyphs: %zu, atlas %zux%zu", mText->GetGlyphCount(),
-                        mUbuntuLight->GetDimensions().x, mUbuntuLight->GetDimensions().y);
+            ImGui::Text("Glyphs: %zu, atlas %zux%zu",
+                        mText->GetGlyphCount(),
+                        mUbuntuLight->GetDimensions().x,
+                        mUbuntuLight->GetDimensions().y);
         }
 
         if (ImGui::CollapsingHeader("Frame Information", ImGuiTreeNodeFlags_DefaultOpen))

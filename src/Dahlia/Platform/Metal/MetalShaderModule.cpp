@@ -13,7 +13,9 @@
 
 namespace DH
 {
-    MetalShaderModule::MetalShaderModule(ShaderStage stage, std::span<const uint32_t> spirv)
+    MetalShaderModule::MetalShaderModule(ShaderStage stage,
+                                         std::span<const uint32_t> spirv,
+                                         ShaderCompileFlags flags)
     {
         mReflection = ShaderModule::Reflect(stage, spirv);
 
@@ -90,8 +92,17 @@ namespace DH
 
         MTL::Device* device = GPUContext::Get<MetalGPUContext>()->GetMetalDevice();
         NS::Error* error = nullptr;
+        // Metal compiles with fast math unless told otherwise
+        MTL::CompileOptions* compileOptions = nullptr;
+        if (flags & ShaderCompileFlags::PreciseMath)
+        {
+            compileOptions = MTL::CompileOptions::alloc()->init();
+            compileOptions->setMathMode(MTL::MathModeSafe);
+        }
         mLibrary = device->newLibrary(
-          NS::String::string(mMSLSource.c_str(), NS::UTF8StringEncoding), nullptr, &error);
+          NS::String::string(mMSLSource.c_str(), NS::UTF8StringEncoding), compileOptions, &error);
+        if (compileOptions != nullptr)
+            compileOptions->release();
         if (mLibrary == nullptr)
         {
             DH_FATAL(DH::MetalShaderModule,

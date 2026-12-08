@@ -44,7 +44,9 @@ namespace DH
             uint32_t index = 0; // Buffer index, or texture + sampler index
         };
 
-        MetalShaderModule(ShaderStage stage, std::span<const uint32_t> spirv);
+        MetalShaderModule(ShaderStage stage,
+                          std::span<const uint32_t> spirv,
+                          ShaderCompileFlags flags = ShaderCompileFlags::None);
         MetalShaderModule(const MetalShaderModule&) = delete;
         ~MetalShaderModule() override;
 

@@ -55,6 +55,27 @@ namespace DH
                type == ShaderResourceType::CombinedTextureSampler3D;
     }
 
+    // Options applied when a backend compiles a shader module
+    enum class ShaderCompileFlags : uint8_t
+    {
+        None = 0,
+        // IEEE conformant floating point: no reassociation or other value changing optimisations
+        // (needed by error-free transformations such as double-float arithmetic).
+        //   Metal:  MTLMathModeSafe instead of the default fast math
+        //   Vulkan: no effect; mark the expressions `precise` in GLSL (SPIR-V NoContraction)
+        PreciseMath = 1 << 0
+    };
+
+    constexpr ShaderCompileFlags operator|(ShaderCompileFlags a, ShaderCompileFlags b) noexcept
+    {
+        return static_cast<ShaderCompileFlags>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
+    }
+
+    constexpr bool operator&(ShaderCompileFlags a, ShaderCompileFlags b) noexcept
+    {
+        return (static_cast<uint8_t>(a) & static_cast<uint8_t>(b)) != 0;
+    }
+
     struct DH_API ShaderResource
     {
         std::string name;
@@ -79,7 +100,9 @@ namespace DH
         [[nodiscard]] ShaderStage GetStage() const { return mReflection.stage; }
         [[nodiscard]] const ShaderReflection& GetReflection() const { return mReflection; }
 
-        static sRef<ShaderModule> Create(ShaderStage stage, std::span<const uint32_t> spirv);
+        static sRef<ShaderModule> Create(ShaderStage stage,
+                                         std::span<const uint32_t> spirv,
+                                         ShaderCompileFlags flags = ShaderCompileFlags::None);
 
         // Extract resource bindings and push constant size from SPIR-V
         static ShaderReflection Reflect(ShaderStage stage, std::span<const uint32_t> spirv);

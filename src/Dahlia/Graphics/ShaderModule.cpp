@@ -15,7 +15,9 @@
 
 namespace DH
 {
-    sRef<ShaderModule> ShaderModule::Create(ShaderStage stage, std::span<const uint32_t> spirv)
+    sRef<ShaderModule> ShaderModule::Create(ShaderStage stage,
+                                            std::span<const uint32_t> spirv,
+                                            ShaderCompileFlags flags)
     {
         switch (GPUContext::GetAPI())
         {
@@ -29,7 +31,7 @@ namespace DH
 #endif
 #ifdef DH_METAL_ENABLED
             case GraphicsAPI::Metal:
-                return make<MetalShaderModule>(stage, spirv);
+                return make<MetalShaderModule>(stage, spirv, flags);
 #endif
             default:
                 throw std::runtime_error("ShaderModule is not implemented for this graphics API yet");

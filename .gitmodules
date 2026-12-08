@@ -8,3 +8,6 @@
 [submodule "Libraries/msdfgen"]
 	path = Libraries/msdfgen
 	url = https://github.com/Chlumsky/msdfgen.git
+[submodule "Libraries/vcpkg"]
+	path = Libraries/vcpkg
+	url = https://github.com/microsoft/vcpkg.git

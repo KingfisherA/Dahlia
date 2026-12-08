@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "dahlia",
+  "version": "0.1.0",
+  "description": "Windows dependencies for the Dahlia graphics engine. Used by cmake.ps1; macOS uses Homebrew. The Vulkan SDK comes from LunarG (Scripts/Install-VulkanSDK.ps1).",
+  "builtin-baseline": "5cad5d02c2d9e42995c440b56e9a99a9e164fe05",
+  "dependencies": [
+    { "name": "boost-filesystem", "platform": "windows" },
+    { "name": "glfw3", "platform": "windows" },
+    { "name": "glm", "platform": "windows" },
+    { "name": "glew", "platform": "windows" },
+    { "name": "freetype", "platform": "windows" }
+  ]
+}

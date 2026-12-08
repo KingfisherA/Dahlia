@@ -39,8 +39,20 @@ option(DH_BUILD_INFO_APP "Build the DahliaInfo demo application" ${PROJECT_IS_TO
 find_package(Vulkan QUIET)
 option(DH_ENABLE_VULKAN "Build the Vulkan backend (needs Vulkan 1.3)" ${Vulkan_FOUND})
 option(DH_ENABLE_METAL "Build the Metal backend (Apple only)" ${APPLE})
-set(DH_METAL_CPP_DIR "/opt/metal-cpp_macOS26_iOS26-beta" CACHE PATH "metal-cpp headers")
+if(APPLE)
+  set(DH_METAL_CPP_DIR "/opt/metal-cpp_macOS26_iOS26-beta" CACHE PATH "metal-cpp headers")
+endif()
 option(DH_INSTALL "Generate the install target (headers, libraries and CMake package)" ON)
+if(WIN32)
+  # Software rendering for machines without OpenGL/Vulkan drivers (e.g. VMs). Install Mesa with
+  # Scripts/Install-Mesa.ps1; cmake.ps1 sets DH_MESA_DIR for the target architecture.
+  option(DH_USE_MESA "Run DahliaInfo's OpenGL backend on Mesa llvmpipe (copies Mesa's opengl32.dll)" OFF)
+  set(DH_MESA_DIR "$ENV{DH_MESA_DIR}" CACHE PATH "Mesa installation (Scripts/Install-Mesa.ps1)")
+  if(DH_USE_MESA AND NOT EXISTS ${DH_MESA_DIR}/bin/opengl32.dll)
+    message(FATAL_ERROR "DH_USE_MESA is ON but Mesa was not found in '${DH_MESA_DIR}'. "
+                        "Run Scripts/Install-Mesa.ps1 or set DH_MESA_DIR.")
+  endif()
+endif()
 
 # `cmake --install build` installs to ./install unless a prefix is given
 if(PROJECT_IS_TOP_LEVEL AND CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)

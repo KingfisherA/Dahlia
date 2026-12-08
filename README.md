@@ -126,6 +126,16 @@ On macOS with Homebrew:
 brew install cmake ninja shaderc boost glfw glm glew freetype vulkan-loader
 ```
 
+On Windows (ARM64 for now) you need Visual Studio 2022 or newer with the *MSVC ARM64 build tools*,
+CMake 3.24+ and git. Everything else is set up by the scripts: the libraries are compiled by
+[vcpkg](https://vcpkg.io) (a submodule in `Libraries/vcpkg`, manifest in `vcpkg.json`). Install the
+LunarG Vulkan SDK (ARM64 and x64, pinned in `Scripts/VulkanSDKVersion.txt`) once, from an
+**elevated** PowerShell:
+
+```powershell
+.\Scripts\Install-VulkanSDK.ps1
+```
+
 ## Getting the source
 
 ImGui, SPIRV-Cross and msdfgen are git submodules:
@@ -148,6 +158,61 @@ cmake --build build
 In VS Code, the CMake Tools extension uses `./build` automatically (see `.vscode/settings.json`).
 The `Scripts/Configure_*` scripts configure the same directory for each platform.
 
+### Windows
+
+Use the `cmake.ps1` wrapper for every CMake command. It enters the Visual Studio ARM64 developer
+environment, sets `VULKAN_SDK` and the vcpkg variables, fetches the submodules and bootstraps vcpkg,
+then passes its arguments to CMake. When configuring it adds `-G Ninja` and the vcpkg toolchain.
+
+```powershell
+./cmake.ps1 -S . -B build                                  # Debug
+./cmake.ps1 -S . -B build "-DCMAKE_BUILD_TYPE=Release"     # or Release
+./cmake.ps1 --build ./build
+./cmake.ps1 --install ./build                              # to ./install
+```
+
+The first configure compiles the vcpkg dependencies, which takes a while. The DLLs that
+`DahliaInfo.exe` needs are copied next to it. The Metal backend is never built on Windows.
+
+#### Software rendering (Mesa)
+
+On machines without OpenGL or Vulkan drivers, such as VMs, Mesa's software renderers can run both
+backends on the CPU: llvmpipe for OpenGL 4.6 and lavapipe for Vulkan 1.4.
+
+```powershell
+.\Scripts\Install-Mesa.ps1                        # ARM64 (-Arch X64 for x64); no admin needed
+./cmake.ps1 -S . -B build -DDH_USE_MESA=ON
+./cmake.ps1 --build ./build
+```
+
+- `Install-Mesa.ps1` installs MSYS2's native Mesa build (the official mesa-dist-win builds have no
+  ARM64 binaries) to `C:\Mesa\<arch>`, verifying every package against MSYS2's SHA-256.
+- It registers lavapipe as a Vulkan driver for the current user through the `VK_ADD_DRIVER_FILES`
+  environment variable, so `--vulkan` works in any new terminal.
+- `DH_USE_MESA` copies Mesa's DLLs next to `DahliaInfo.exe`. Its `opengl32.dll` then replaces the
+  system one for DahliaInfo only, so OpenGL runs on llvmpipe. Turn the option off again to use the
+  GPU driver.
+- `Install-Mesa.ps1 -Uninstall` removes Mesa and the Vulkan registration.
+
+Mesa prints `ZINK: failed to choose pdev` while it probes for a GPU before falling back to llvmpipe;
+it is harmless.
+
+### Installing
+
+`cmake --install build` (`./cmake.ps1 --install ./build` on Windows) installs Dahlia to `./install`
+by default (`--prefix <dir>` to change it):
+
+| Path                     | Contents                                                          |
+|--------------------------|-------------------------------------------------------------------|
+| `bin/`                   | `Dahlia.dll` and `.pdb` (Windows)                                  |
+| `lib/`                   | `Dahlia.lib`, `DahliaTools.lib`, `ImGui.lib`; `libDahlia.dylib` on macOS |
+| `include/Dahlia/`        | Engine headers                                                    |
+| `include/ImGui/`         | Dear ImGui headers                                                |
+| `lib/cmake/Dahlia/`      | CMake package (`DahliaConfig.cmake`)                              |
+
+Debug libraries have a `d` suffix (`Dahliad.dll`), so Debug and Release can be installed to the
+same prefix.
+
 Outputs:
 
 | Path                       | Contents                                |
@@ -164,6 +229,9 @@ Outputs:
 | `DH_ENABLE_METAL`   | `ON` on Apple platforms         | Build the Metal backend             |
 | `DH_METAL_CPP_DIR`  | `/opt/metal-cpp_macOS26_iOS26-beta` | Location of the metal-cpp headers |
 | `DH_BUILD_INFO_APP` | `ON` when Dahlia is the top-level project | Build DahliaInfo          |
+| `DH_INSTALL`        | `ON`                            | Generate the install target         |
+| `DH_USE_MESA`       | `OFF`                           | Windows: run DahliaInfo's OpenGL on Mesa llvmpipe |
+| `DH_MESA_DIR`       | `C:\Mesa\<arch>` (from cmake.ps1) | Windows: Mesa installation        |
 
 For example: `cmake -S . -B build -DDH_ENABLE_VULKAN=OFF`.
 
@@ -195,12 +263,32 @@ to a PNG after a few frames and exits.
 
 ## Using Dahlia in another project
 
+From an install (see [Installing](#installing)):
+
+```cmake
+find_package(Dahlia CONFIG REQUIRED)   # -DCMAKE_PREFIX_PATH=<Dahlia install prefix>
+target_link_libraries(MyApp PRIVATE Dahlia::Dahlia Dahlia::ImGui)
+
+# Optional: compile your own shaders to SPIR-V (needs glslc)
+dahlia_compile_shaders(MyApp SOURCES shaders/Mesh.vert shaders/Mesh.frag)
+
+# Windows: copy Dahlia.dll next to the executable
+if(WIN32)
+  add_custom_command(TARGET MyApp POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:MyApp> $<TARGET_FILE_DIR:MyApp>
+    COMMAND_EXPAND_LISTS)
+endif()
+```
+
+Dahlia's public headers use glm and Boost.Filesystem, so `find_package(Dahlia)` also needs to find
+those. On Windows, use the same vcpkg packages Dahlia was built with: add
+`<Dahlia build>/vcpkg_installed/arm64-windows-static-md` to `CMAKE_PREFIX_PATH`.
+
+Or as a subdirectory:
+
 ```cmake
 add_subdirectory(Dahlia)            # builds only the library when Dahlia is not the top-level project
-target_link_libraries(MyApp PRIVATE Dahlia)
-
-# Optional: compile your own shaders to SPIR-V
-dahlia_compile_shaders(MyApp SOURCES shaders/Mesh.vert shaders/Mesh.frag)
+target_link_libraries(MyApp PRIVATE Dahlia::Dahlia)
 ```
 
 `dahlia_compile_shaders` is documented at the top of `cmake/DahliaShaders.cmake`.
@@ -213,7 +301,9 @@ cmake/                  CMake helpers (shader compilation, target defaults, app 
 src/Dahlia/             Engine sources and CMakeLists.txt
 src/DahliaInfo/         Demo application and CMakeLists.txt
 Shaders/                Engine shaders (Vulkan GLSL, compiled to SPIR-V at build time)
-Libraries/              Git submodules (ImGui, SPIRV-Cross, msdfgen) and their build script
+Libraries/              Git submodules (ImGui, SPIRV-Cross, msdfgen, vcpkg) and their build script
 Icons/                  Dahlia icon (SVG source and generated .icns)
-Scripts/                Configure and helper scripts
+Scripts/                Configure and helper scripts (Install-VulkanSDK.ps1, Install-Mesa.ps1 for Windows)
+cmake.ps1               Windows CMake wrapper (VS ARM64 environment, vcpkg, Vulkan SDK)
+vcpkg.json              Windows dependencies (vcpkg manifest)
 ```

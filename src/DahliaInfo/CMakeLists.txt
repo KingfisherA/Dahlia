@@ -28,12 +28,30 @@ endfunction()
 dahlia_add_info_executable(DahliaInfo)
 
 if(WIN32)
-  # Windows has no rpath: put Dahlia.dll (and any other runtime DLLs) next to the executable
-  add_custom_command(TARGET DahliaInfo POST_BUILD
+  # Windows has no rpath: put Dahlia.dll (and any other runtime DLLs) next to the executable. This
+  # runs on every build, not POST_BUILD: when only Dahlia.dll's code changes, DahliaInfo is not
+  # relinked and a POST_BUILD copy would leave the old DLL in place.
+  #
+  # With DH_USE_MESA, Mesa's DLLs are copied too. Its opengl32.dll then replaces the system one, so
+  # OpenGL runs on Mesa (llvmpipe). Without it, a previously copied opengl32.dll is removed.
+  set(DH_INFO_MESA_DLLS)
+  if(DH_USE_MESA)
+    file(GLOB DH_INFO_MESA_DLLS ${DH_MESA_DIR}/bin/*.dll)
+    # Keep the system Vulkan loader; lavapipe is found through VK_ADD_DRIVER_FILES
+    list(FILTER DH_INFO_MESA_DLLS EXCLUDE REGEX "/vulkan-1\\.dll$")
+    set(DH_INFO_REMOVE_MESA_GL ${CMAKE_COMMAND} -E true)
+  else()
+    set(DH_INFO_REMOVE_MESA_GL ${CMAKE_COMMAND} -E rm -f $<TARGET_FILE_DIR:DahliaInfo>/opengl32.dll)
+  endif()
+  add_custom_target(DahliaInfoRuntimeDlls ALL
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_RUNTIME_DLLS:DahliaInfo> $<TARGET_FILE_DIR:DahliaInfo>
+            $<TARGET_RUNTIME_DLLS:DahliaInfo> ${DH_INFO_MESA_DLLS} $<TARGET_FILE_DIR:DahliaInfo>
+    COMMAND ${DH_INFO_REMOVE_MESA_GL}
+    COMMENT "Copying DahliaInfo's runtime DLLs"
     COMMAND_EXPAND_LISTS
+    VERBATIM
   )
+  add_dependencies(DahliaInfoRuntimeDlls DahliaInfo)
 endif()
 
 # ---- DahliaInfo.app -------------------------------------------------------------------------------

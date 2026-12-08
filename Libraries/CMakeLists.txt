@@ -30,11 +30,12 @@ dahlia_target_defaults(ImGui)
 add_library(Dahlia::ImGui ALIAS ImGui)
 
 # ---- SPIRV-Cross ----------------------------------------------------------------------------------
-# Translates SPIR-V shaders to GLSL 410 (OpenGL) and MSL (Metal) at runtime.
+# Translates SPIR-V shaders to GLSL 410 (OpenGL) and MSL (Metal) at runtime. MSL is only built with
+# the Metal backend.
 set(SPIRV_CROSS_CLI OFF CACHE BOOL "" FORCE)
 set(SPIRV_CROSS_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
 set(SPIRV_CROSS_ENABLE_GLSL ON CACHE BOOL "" FORCE)
-set(SPIRV_CROSS_ENABLE_MSL ON CACHE BOOL "" FORCE)
+set(SPIRV_CROSS_ENABLE_MSL ${DH_ENABLE_METAL} CACHE BOOL "" FORCE)
 set(SPIRV_CROSS_ENABLE_HLSL OFF CACHE BOOL "" FORCE)
 set(SPIRV_CROSS_ENABLE_CPP OFF CACHE BOOL "" FORCE)
 set(SPIRV_CROSS_ENABLE_REFLECT OFF CACHE BOOL "" FORCE)

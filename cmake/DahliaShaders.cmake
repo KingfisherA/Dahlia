@@ -28,13 +28,16 @@ if(POLICY CMP0116)
   cmake_policy(SET CMP0116 NEW)
 endif()
 
-find_program(GLSLC glslc HINTS $ENV{VULKAN_SDK}/bin)
-if(NOT GLSLC)
-  message(FATAL_ERROR
-    "glslc not found. Install the Vulkan SDK or shaderc (macOS: brew install shaderc).")
-endif()
+find_program(GLSLC glslc HINTS $ENV{VULKAN_SDK}/bin $ENV{VULKAN_SDK}/Bin)
 
 function(dahlia_compile_shaders TARGET)
+  # Only an error when shaders are compiled, so find_package(Dahlia) works without glslc
+  if(NOT GLSLC)
+    message(FATAL_ERROR
+      "glslc not found. Install the Vulkan SDK (Windows: Scripts/Install-VulkanSDK.ps1) or shaderc "
+      "(macOS: brew install shaderc).")
+  endif()
+
   cmake_parse_arguments(PARSE_ARGV 1 ARG
     ""
     "OUTPUT_DIR;FORMAT;TARGET_ENV"

@@ -6,7 +6,7 @@
 #ifdef PLATFORM_WIN
 namespace DH
 {
-	DH_API enum class ConsoleColour : unsigned char
+	enum class ConsoleColour : unsigned char
 	{
 		Black = 0,
 		Blue = 1,

@@ -10,7 +10,7 @@ namespace DH
 	// Size vector of dimension 2
 	using svec2 = glm::vec<2, size_t>;
 
-	DH_API enum class MouseButton : int
+	enum class MouseButton : int
 	{
 		None = -1,
 		Right,

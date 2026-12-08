@@ -8,7 +8,7 @@ namespace DH {
     class Event;
     class EventDispatcher;
 
-    DH_API enum class EventType {
+    enum class EventType {
         None = 0,
         WindowClose,
         WindowResize,

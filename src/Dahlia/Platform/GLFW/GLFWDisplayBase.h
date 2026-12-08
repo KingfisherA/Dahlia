@@ -6,7 +6,7 @@
 struct GLFWwindow;
 
 namespace DH {
-    class GLFWDisplayBase : public Display {
+    class DH_API GLFWDisplayBase : public Display {
     public:
         ~GLFWDisplayBase() override;
 

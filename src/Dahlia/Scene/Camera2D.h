@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include "glm/vec2.hpp"
 #include "glm/matrix.hpp"
 #include "Dahlia/Dahlia-API.h"

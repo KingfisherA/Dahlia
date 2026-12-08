@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Dahlia/Dahlia-API.h"
+#include "Dahlia/Tools/Tools-API.h"
 #include <thread>
 
 namespace DH {
-    DH_API class Thread {
+    class DH_TOOLS_API Thread {
     public:
         Thread() : mThread(), mThreadFinished(false), mThreadStarted(false) {
         }

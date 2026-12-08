@@ -5,19 +5,19 @@
 
 #include "Dahlia/Dahlia-API.h"
 
-DH_API inline bool operator<(const glm::vec2 &v1, const glm::vec2 &v2)
+inline bool operator<(const glm::vec2 &v1, const glm::vec2 &v2)
 {
 	return glm::length2(v1) < glm::length2(v2);
 }
-DH_API inline bool operator>(const glm::vec2 &v1, const glm::vec2 &v2)
+inline bool operator>(const glm::vec2 &v1, const glm::vec2 &v2)
 {
 	return glm::length2(v1) > glm::length2(v2);
 }
-DH_API inline bool operator<=(const glm::vec2 &v1, const glm::vec2 &v2)
+inline bool operator<=(const glm::vec2 &v1, const glm::vec2 &v2)
 {
 	return glm::length2(v1) <= glm::length2(v2);
 }
-DH_API inline bool operator>=(const glm::vec2 &v1, const glm::vec2 &v2)
+inline bool operator>=(const glm::vec2 &v1, const glm::vec2 &v2)
 {
 	return glm::length2(v1) >= glm::length2(v2);
 }
@@ -133,7 +133,7 @@ namespace DH::Maths
 		return result;
 	}
 	//
-	DH_API inline glm::mat3 CalculateNormalMatrix(const glm::mat4 &transformMatrix)
+	inline glm::mat3 CalculateNormalMatrix(const glm::mat4 &transformMatrix)
 	{
 		return glm::mat3(glm::transpose(glm::inverse(transformMatrix)));
 	}

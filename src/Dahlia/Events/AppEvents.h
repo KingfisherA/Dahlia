@@ -4,7 +4,7 @@
 
 namespace DH
 {
-	class DH_API  AppRender : public Event
+	class AppRender : public Event
 	{
 	public:
 		AppRender(size_t deltaTime) : m_deltaTime(deltaTime) {}

@@ -10,7 +10,7 @@ namespace DH
 {
     class CommandList;
 
-    DH_API enum class GraphicsAPI { OpenGL = 0, Vulkan = 1, Metal = 2 };
+    enum class GraphicsAPI { OpenGL = 0, Vulkan = 1, Metal = 2 };
 
     struct DH_API GPULimits
     {

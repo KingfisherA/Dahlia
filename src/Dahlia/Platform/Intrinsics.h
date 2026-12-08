@@ -1,6 +1,8 @@
 #pragma once
 
-#include<immintrin.h>
+// x86-64 only (AVX2 horizontal sums); nothing here is available on ARM64
+#if defined(_M_X64) || defined(__x86_64__)
+#include <immintrin.h>
 
 #ifdef __AVX2__
 inline float __mm_sum8_ps(__m256 x)
@@ -36,3 +38,4 @@ inline double __mm_sum4_pd(__m256d v)
 	return  _mm_cvtsd_f64(_mm_add_sd(vlow, high64));  // reduce to scalar
 }
 #endif
+#endif // x86-64

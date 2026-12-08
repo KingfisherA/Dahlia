@@ -5,7 +5,7 @@
 
 namespace DH
 {
-	class DH_API  PathUtils
+	class PathUtils
 	{
 	public:
 		static void Init()

@@ -1,5 +1,9 @@
 #pragma once
 
+#if !defined(__APPLE__)
+#error "The Metal backend is Apple only; build with DH_ENABLE_METAL=OFF"
+#endif
+
 #include <optional>
 #include <vector>
 

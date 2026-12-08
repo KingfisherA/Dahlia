@@ -33,6 +33,7 @@ namespace DH
         // Metal requires buffer offsets used by shaders to be 4 byte aligned (16 on some GPUs for
         // vector types); 16 is safe everywhere
         mLimits.minStorageBufferOffsetAlignment = 16;
+        mLimits.supportsFloat64 = false; // Apple GPUs have no fp64
     }
 
     void MetalGPUContext::SetLastCommandBuffer(MTL::CommandBuffer* commandBuffer)

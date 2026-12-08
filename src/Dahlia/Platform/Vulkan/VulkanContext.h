@@ -93,6 +93,7 @@ namespace DH
         bool mFillModeNonSolid = false;
         bool mIndependentBlend = false;
         bool mImageView2DOn3D = true;
+        bool mShaderFloat64 = false;
 
         VkInstance mInstance = VK_NULL_HANDLE;
         VkDebugUtilsMessengerEXT mDebugMessenger = VK_NULL_HANDLE;

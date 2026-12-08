@@ -261,6 +261,7 @@ namespace DH
                 mDeviceProperties = props;
                 mFillModeNonSolid = features.features.fillModeNonSolid == VK_TRUE;
                 mIndependentBlend = features.features.independentBlend == VK_TRUE;
+                mShaderFloat64 = features.features.shaderFloat64 == VK_TRUE;
                 mPortabilitySubset = HasExtension(extensions, PORTABILITY_SUBSET_EXTENSION);
                 mImageView2DOn3D = true;
                 if (mPortabilitySubset)
@@ -317,6 +318,7 @@ namespace DH
         features.pNext = &features13;
         features.features.fillModeNonSolid = mFillModeNonSolid ? VK_TRUE : VK_FALSE;
         features.features.independentBlend = mIndependentBlend ? VK_TRUE : VK_FALSE;
+        features.features.shaderFloat64 = mShaderFloat64 ? VK_TRUE : VK_FALSE;
 
         VkDeviceCreateInfo createInfo{};
         createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
@@ -394,6 +396,7 @@ namespace DH
           mDeviceProperties.limits.maxComputeWorkGroupInvocations;
         mLimits.minStorageBufferOffsetAlignment =
           (uint32_t)mDeviceProperties.limits.minStorageBufferOffsetAlignment;
+        mLimits.supportsFloat64 = mShaderFloat64;
     }
 
     uint32_t VulkanGPUContext::FindMemoryType(uint32_t typeFilter,

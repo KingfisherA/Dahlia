@@ -51,6 +51,9 @@ namespace DH
         uint32_t maxComputeWorkgroupInvocations = 0;
         // Storage buffer bind group entry offsets must be a multiple of this
         uint32_t minStorageBufferOffsetAlignment = 1;
+        // 64 bit floats (`double`) in shaders. Vulkan devices with shaderFloat64 only; always
+        // false on Metal (Apple GPUs have no fp64) and OpenGL.
+        bool supportsFloat64 = false;
     };
 
     // Throws the error raised when compute is used on the OpenGL backend

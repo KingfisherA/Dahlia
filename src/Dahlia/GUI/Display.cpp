@@ -13,6 +13,8 @@ namespace DH
 {
     Display* Display::Create(GPUContext* ctx, const DisplayProps& properties)
     {
+        if (ctx->IsHeadless())
+            throw std::runtime_error("A headless GPU context cannot create a Display");
         switch (ctx->GetContextAPI())
         {
             case GraphicsAPI::OpenGL:

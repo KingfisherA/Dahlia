@@ -11,7 +11,8 @@
 
 namespace DH
 {
-    MetalGPUContext::MetalGPUContext()
+    MetalGPUContext::MetalGPUContext(bool headless)
+      : GPUContext(headless)
     {
         mDevice = MTL::CreateSystemDefaultDevice();
         if (mDevice == nullptr)
@@ -107,7 +108,8 @@ namespace DH
         mQueue->release();
         mDevice->release();
 
-        glfwTerminate();
+        if (!mHeadless)
+            glfwTerminate();
         delete this;
     }
 }

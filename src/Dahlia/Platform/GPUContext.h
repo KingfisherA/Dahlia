@@ -65,10 +65,20 @@ namespace DH
     class DH_API GPUContext
     {
       public:
-        GPUContext();
-        virtual ~GPUContext() = default;
+        explicit GPUContext(bool headless = false);
+        virtual ~GPUContext();
 
         static GPUContext* Create(const GraphicsAPI api, uint32_t major, uint32_t minor);
+
+        // A compute only context with no window system: GLFW is not initialised and no Display can
+        // be created, so it may be used from any thread and by libraries. Work is submitted with
+        // SubmitCompute. Vulkan (1.3 or newer) and Metal only.
+        static GPUContext* CreateHeadless(const GraphicsAPI api, uint32_t major = 1, uint32_t minor = 3);
+
+        // True if a context exists (Create or CreateHeadless was called and it is not destroyed)
+        static bool Exists() { return sCurrentContext != nullptr; }
+
+        [[nodiscard]] bool IsHeadless() const { return mHeadless; }
 
         template<typename T = GPUContext>
         static T* Get()
@@ -96,6 +106,9 @@ namespace DH
         virtual std::string GetShadingVersionStr() = 0;
 
         virtual void DestroyContext() = 0;
+
+      protected:
+        bool mHeadless = false;
 
       private:
         static GPUContext* sCurrentContext;

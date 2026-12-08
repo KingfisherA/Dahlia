@@ -62,6 +62,28 @@ Barriers are inserted automatically. Draws and dispatches recorded after a dispa
 writes, and `Buffer::Read` returns them. DahliaInfo runs a compute self-test at startup and shows
 the result in its *Scene Information* panel.
 
+### Headless compute
+
+Libraries and command line tools can use compute without a window:
+
+```cpp
+GPUContext::CreateHeadless(GraphicsAPI::Metal);   // or GraphicsAPI::Vulkan (1.3)
+GPUContext::Get()->SubmitCompute([&](CommandList& cmd) { /* BindPipeline, Dispatch ... */ });
+GPUContext::Get()->DestroyContext();
+```
+
+A headless context never initialises GLFW, so it can be created on any thread. The Vulkan backend
+creates its device straight away, with no surface and no swapchain. A headless context can't
+create a `Display`.
+
+### Precision
+
+- `GPULimits::supportsFloat64` is true on Vulkan devices with `shaderFloat64`, which is then
+  enabled. It is always false on Metal, because Apple GPUs have no fp64.
+- Metal compiles shaders with fast math by default. Pass `ShaderCompileFlags::PreciseMath` to
+  `ShaderModule::Create` to compile with `MTLMathModeSafe` instead. Error-free transformations,
+  such as double-float arithmetic, need this. On Vulkan, mark those expressions `precise` in GLSL.
+
 ## Multisampling (MSAA)
 
 Set `FramebufferSpecification::samples` to 2, 4 or 8 (check

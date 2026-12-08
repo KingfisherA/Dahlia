@@ -68,9 +68,12 @@ namespace DH
         glfwInitVulkanLoader(vkGetInstanceProcAddr);
     }
 
-    VulkanGPUContext::VulkanGPUContext(uint32_t major, uint32_t minor)
+    VulkanGPUContext::VulkanGPUContext(uint32_t major, uint32_t minor, bool headless)
+      : GPUContext(headless)
     {
         CreateInstance(major, minor);
+        if (headless)
+            CreateDevice(VK_NULL_HANDLE);
     }
 
     void VulkanGPUContext::CreateInstance(uint32_t major, uint32_t minor)
@@ -90,11 +93,16 @@ namespace DH
         std::vector<VkExtensionProperties> available(extCount);
         vkEnumerateInstanceExtensionProperties(nullptr, &extCount, available.data());
 
-        uint32_t glfwCount = 0;
-        const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwCount);
-        if (glfwExtensions == nullptr)
-            throw std::runtime_error("GLFW could not find a Vulkan loader with surface support");
-        std::vector<const char*> extensions(glfwExtensions, glfwExtensions + glfwCount);
+        // A headless context needs no surface extensions (and must not touch GLFW)
+        std::vector<const char*> extensions;
+        if (!mHeadless)
+        {
+            uint32_t glfwCount = 0;
+            const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwCount);
+            if (glfwExtensions == nullptr)
+                throw std::runtime_error("GLFW could not find a Vulkan loader with surface support");
+            extensions.assign(glfwExtensions, glfwExtensions + glfwCount);
+        }
 
         VkInstanceCreateFlags flags = 0;
         // MoltenVK is a portability driver and is only enumerated when asked for
@@ -212,7 +220,8 @@ namespace DH
                 continue;
 
             const std::vector<VkExtensionProperties> extensions = DeviceExtensions(device);
-            if (!HasExtension(extensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME) ||
+            // Headless contexts never present, so need no swapchain
+            if ((surface != VK_NULL_HANDLE && !HasExtension(extensions, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) ||
                 !HasExtension(extensions, VK_EXT_DEPTH_CLIP_CONTROL_EXTENSION_NAME))
                 continue;
 
@@ -238,8 +247,10 @@ namespace DH
             std::optional<uint32_t> family;
             for (uint32_t i = 0; i < familyCount; i++)
             {
-                VkBool32 present = VK_FALSE;
-                vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &present);
+                // Without a surface (headless) present support is not needed
+                VkBool32 present = surface == VK_NULL_HANDLE ? VK_TRUE : VK_FALSE;
+                if (surface != VK_NULL_HANDLE)
+                    vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &present);
                 const VkQueueFlags required = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
                 if ((families[i].queueFlags & required) == required && present)
                 {
@@ -281,7 +292,8 @@ namespace DH
         if (mPhysicalDevice == VK_NULL_HANDLE)
             throw std::runtime_error(
               "No suitable Vulkan GPU found. Dahlia needs Vulkan 1.3 with dynamic rendering, "
-              "VK_EXT_depth_clip_control and a queue that supports graphics and present.");
+              "VK_EXT_depth_clip_control and a queue that supports graphics and present "
+              "(graphics and compute for a headless context).");
 
         DH_LOG(Green, DH::VulkanGPUContext, "Selected " << mDeviceProperties.deviceName);
     }
@@ -295,8 +307,9 @@ namespace DH
         queueInfo.queueCount = 1;
         queueInfo.pQueuePriorities = &priority;
 
-        std::vector<const char*> extensions = { VK_KHR_SWAPCHAIN_EXTENSION_NAME,
-                                                VK_EXT_DEPTH_CLIP_CONTROL_EXTENSION_NAME };
+        std::vector<const char*> extensions = { VK_EXT_DEPTH_CLIP_CONTROL_EXTENSION_NAME };
+        if (!mHeadless)
+            extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
         if (mPortabilitySubset)
             extensions.push_back(PORTABILITY_SUBSET_EXTENSION);
 
@@ -599,7 +612,8 @@ namespace DH
         }
         vkDestroyInstance(mInstance, nullptr);
 
-        glfwTerminate();
+        if (!mHeadless)
+            glfwTerminate();
         delete this;
     }
 }

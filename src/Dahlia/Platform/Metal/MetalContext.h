@@ -24,7 +24,7 @@ namespace DH
     class DH_API MetalGPUContext : public GPUContext
     {
       public:
-        MetalGPUContext();
+        explicit MetalGPUContext(bool headless = false);
         MetalGPUContext(const MetalGPUContext&) = delete;
         MetalGPUContext(MetalGPUContext&&) noexcept = delete;
 

@@ -17,13 +17,15 @@ namespace DH
     // use OpenGL's [-1, 1] clip space depth. Works with MoltenVK on macOS.
     //
     // The instance is created with the context; the device is created when the first display
-    // provides a surface (so a queue with present support can be chosen).
+    // provides a surface (so a queue with present support can be chosen). A headless context
+    // (GPUContext::CreateHeadless) creates its device immediately, without a surface or swapchain
+    // support, and never touches GLFW.
     class DH_API VulkanGPUContext : public GPUContext
     {
       public:
         static constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
 
-        VulkanGPUContext(uint32_t major, uint32_t minor);
+        VulkanGPUContext(uint32_t major, uint32_t minor, bool headless = false);
         VulkanGPUContext(const VulkanGPUContext&) = delete;
 
         // Points GLFW at the Vulkan loader Dahlia links against, so it does not have to find one

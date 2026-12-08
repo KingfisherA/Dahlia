@@ -92,8 +92,10 @@ namespace DH
 
         mCommandList->Finish();
         mCommandBuffer->presentDrawable(mDrawable);
+        auto* ctx = GPUContext::Get<MetalGPUContext>();
+        ctx->BeginFrameCommit(mCommandBuffer);
         mCommandBuffer->commit();
-        GPUContext::Get<MetalGPUContext>()->SetLastCommandBuffer(mCommandBuffer);
+        ctx->SetLastCommandBuffer(mCommandBuffer);
 
         mDrawable = nullptr;
         mCommandBuffer = nullptr;

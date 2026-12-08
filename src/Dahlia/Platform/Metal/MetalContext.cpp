@@ -45,6 +45,28 @@ namespace DH
         mLastCommandBuffer = commandBuffer;
     }
 
+    void MetalGPUContext::BeginFrameCommit(MTL::CommandBuffer* commandBuffer)
+    {
+        const uint64_t frame = ++mSubmittedFrames;
+        // Runs on a Metal thread. A queue's command buffers complete in order, so the completed
+        // frame only increases.
+        commandBuffer->addCompletedHandler([this, frame](MTL::CommandBuffer*) {
+            {
+                std::lock_guard<std::mutex> lock(mFrameMutex);
+                mCompletedFrame.store(frame, std::memory_order_release);
+            }
+            mFrameCompleted.notify_all();
+        });
+    }
+
+    void MetalGPUContext::WaitForFrame(uint64_t frame)
+    {
+        if (frame > mSubmittedFrames)
+            throw std::logic_error("MetalGPUContext::WaitForFrame waits for a frame not yet committed");
+        std::unique_lock<std::mutex> lock(mFrameMutex);
+        mFrameCompleted.wait(lock, [&] { return mCompletedFrame.load(std::memory_order_acquire) >= frame; });
+    }
+
     void MetalGPUContext::WaitIdle()
     {
         if (mLastCommandBuffer != nullptr)

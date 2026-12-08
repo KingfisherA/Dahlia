@@ -4,7 +4,11 @@
 #error "The Metal backend is Apple only; build with DH_ENABLE_METAL=OFF"
 #endif
 
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
 #include <functional>
+#include <mutex>
 
 #include "Dahlia/Dahlia-API.h"
 #include "Dahlia/Platform/GPUContext.h"
@@ -48,6 +52,17 @@ namespace DH
         // Called by the display when a frame's command buffer is committed
         void SetLastCommandBuffer(MTL::CommandBuffer* commandBuffer);
 
+        // Frame tracking, so Dynamic buffers can be written while earlier frames are still on the
+        // GPU (see MetalBuffer). Frames are numbered from 1; the current frame is the one the next
+        // display commit submits, whether or not it is being recorded yet.
+        [[nodiscard]] uint64_t GetCurrentFrame() const { return mSubmittedFrames + 1; }
+        [[nodiscard]] uint64_t GetCompletedFrame() const { return mCompletedFrame.load(std::memory_order_acquire); }
+        // Called by the display before committing the current frame's command buffer: numbers the
+        // frame and records when the GPU finishes it
+        void BeginFrameCommit(MTL::CommandBuffer* commandBuffer);
+        // Blocks until the GPU has finished frame `frame` (a frame already committed)
+        void WaitForFrame(uint64_t frame);
+
         // Encodes blit work in a one-off command buffer and waits for it to finish
         void SubmitBlit(const std::function<void(MTL::BlitCommandEncoder*)>& encode);
 
@@ -56,5 +71,10 @@ namespace DH
         MTL::CommandQueue* mQueue = nullptr;
         MTL::CommandBuffer* mLastCommandBuffer = nullptr;
         GPULimits mLimits;
+
+        uint64_t mSubmittedFrames = 0;
+        std::atomic<uint64_t> mCompletedFrame = 0;
+        std::mutex mFrameMutex;
+        std::condition_variable mFrameCompleted;
     };
 }

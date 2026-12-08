@@ -201,7 +201,7 @@ namespace DH
     void MetalCommandList::BindVertexBuffer(uint32_t binding, const Buffer& buffer, size_t offset)
     {
         AssertInPass("BindVertexBuffer");
-        mEncoder->setVertexBuffer(static_cast<const MetalBuffer&>(buffer).GetMetalBuffer(),
+        mEncoder->setVertexBuffer(static_cast<const MetalBuffer&>(buffer).UseMetalBuffer(),
                                   offset,
                                   MetalShaderModule::VERTEX_BUFFER_BASE + binding);
     }
@@ -209,7 +209,7 @@ namespace DH
     void MetalCommandList::BindIndexBuffer(const Buffer& buffer, IndexType type, size_t offset)
     {
         AssertInPass("BindIndexBuffer");
-        mIndexBuffer = static_cast<const MetalBuffer&>(buffer).GetMetalBuffer();
+        mIndexBuffer = static_cast<const MetalBuffer&>(buffer).UseMetalBuffer();
         mIndexType = type;
         mIndexOffset = offset;
     }
@@ -287,7 +287,7 @@ namespace DH
 
                         if (IsBufferResource(slot->type) && entry.buffer)
                         {
-                            MTL::Buffer* buffer = static_cast<const MetalBuffer&>(*entry.buffer).GetMetalBuffer();
+                            MTL::Buffer* buffer = static_cast<const MetalBuffer&>(*entry.buffer).UseMetalBuffer();
                             if (isVertex)
                                 mEncoder->setVertexBuffer(buffer, entry.offset, slot->index);
                             else
@@ -396,7 +396,7 @@ namespace DH
                     if (IsBufferResource(slot->type) && entry.buffer)
                     {
                         mComputeEncoder->setBuffer(
-                          static_cast<const MetalBuffer&>(*entry.buffer).GetMetalBuffer(),
+                          static_cast<const MetalBuffer&>(*entry.buffer).UseMetalBuffer(),
                           entry.offset,
                           slot->index);
                     }

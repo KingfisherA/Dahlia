@@ -232,8 +232,12 @@ Outputs:
 | `DH_INSTALL`        | `ON`                            | Generate the install target         |
 | `DH_USE_MESA`       | `OFF`                           | Windows: run DahliaInfo's OpenGL on Mesa llvmpipe |
 | `DH_MESA_DIR`       | `C:\Mesa\<arch>` (from cmake.ps1) | Windows: Mesa installation        |
+| `DH_ENABLE_LTO`     | `ON`                            | Link time optimisation in Release builds (within each library; not across libDahlia's boundary) |
+| `DH_NATIVE_CPU`     | `OFF`                           | Release builds use every instruction of this machine's CPU (`-mcpu=native`, e.g. `apple-m4` rather than the default `apple-m1`). The binaries may not run on older CPUs |
 
 For example: `cmake -S . -B build -DDH_ENABLE_VULKAN=OFF`.
+
+NEON needs no option: it is part of the arm64 baseline, so Release (`-O3`) builds auto-vectorise with it already.
 
 ### macOS app bundle
 

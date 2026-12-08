@@ -129,6 +129,12 @@ if(DH_ENABLE_VULKAN)
   message(STATUS "Dahlia: Vulkan backend enabled")
 endif()
 
+# macOS's own fullscreen for GLFW windows (any backend)
+if(APPLE)
+  target_sources(Dahlia PRIVATE Platform/GLFW/GLFWCocoa.mm)
+  target_link_libraries(Dahlia PRIVATE $<LINK_LIBRARY:FRAMEWORK,Cocoa>)
+endif()
+
 if(DH_ENABLE_METAL)
   target_sources(Dahlia PRIVATE
     GUI/ImGuiBuildMetal.mm

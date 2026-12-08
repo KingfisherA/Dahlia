@@ -10,6 +10,14 @@
 namespace DH {
     class CommandList;
 
+    // Whether the display is a window or covers its monitor
+    enum class DisplayMode {
+        Windowed,
+        // Covering the monitor, at its current video mode (the mode is never changed): on macOS,
+        // its own fullscreen (as the window's green button), which takes a moment to animate
+        Fullscreen
+    };
+
     struct DH_API DisplayProps {
         std::string title;
         size_t width = 0, height = 0;
@@ -40,6 +48,19 @@ namespace DH {
         [[nodiscard]] virtual size_t GetHeight() const = 0;
         virtual void SetSize(size_t width, size_t height) =0;
         [[nodiscard]] virtual glm::vec2 GetContentScaling() const =0;
+
+        // Windowed, or covering the monitor the window is (mostly) on. Leaving fullscreen puts the
+        // window back where it was. GetDisplayMode can also change by itself (macOS's green
+        // button), and on macOS, not straight away after SetDisplayMode.
+        virtual void SetDisplayMode(DisplayMode mode) = 0;
+        [[nodiscard]] virtual DisplayMode GetDisplayMode() const = 0;
+        // Pixel size of the monitor the window is (mostly) on, at its current video mode
+        [[nodiscard]] virtual Dimension2D GetMonitorPixelSize() const = 0;
+        // The largest back buffer a window can have on that monitor (its work area, less the
+        // window's title bar and borders), in pixels
+        [[nodiscard]] virtual Dimension2D GetMaxWindowedFramebufferSize() const = 0;
+        // Resizes the window (when windowed) so its back buffer is this many pixels
+        virtual void SetFramebufferSize(Dimension2D pixels) = 0;
 
         virtual void Show() const = 0;
         virtual void Hide() const = 0;

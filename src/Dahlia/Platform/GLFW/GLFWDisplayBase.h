@@ -1,9 +1,12 @@
 #pragma once
 
-#include<string>
+#include <string>
+
+#include <glm/vec2.hpp>
 #include "Dahlia/GUI/Display.h"
 
 struct GLFWwindow;
+struct GLFWmonitor;
 
 namespace DH {
     class DH_API GLFWDisplayBase : public Display {
@@ -21,6 +24,12 @@ namespace DH {
         [[nodiscard]] glm::vec2 GetContentScaling() const override;
         [[nodiscard]] Dimension2D GetFramebufferSize() const override;
 
+        void SetDisplayMode(DisplayMode mode) override;
+        [[nodiscard]] DisplayMode GetDisplayMode() const override;
+        [[nodiscard]] Dimension2D GetMonitorPixelSize() const override;
+        [[nodiscard]] Dimension2D GetMaxWindowedFramebufferSize() const override;
+        void SetFramebufferSize(Dimension2D pixels) override;
+
         void BindEventCallback(const EventCallbackFnc &callback) override {
             mEventCallback = callback;
         }
@@ -35,6 +44,12 @@ namespace DH {
 
         void CreateDisplay(const DisplayProps &props);
 
+        // The monitor the window is on: its own when fullscreen, otherwise the one its frame
+        // overlaps most (the primary monitor if it overlaps none)
+        [[nodiscard]] GLFWmonitor *GetCurrentMonitor() const;
+        // Back buffer pixels per window (screen coordinate) unit, each way
+        [[nodiscard]] glm::vec2 GetFramebufferRatio() const;
+
         static void OnWindowResize(GLFWwindow *window, int width, int height);
         static void OnWindowClose(GLFWwindow *window);
         static void OnKeyPressed(GLFWwindow *window, int key, int scancode, int action, int mods);
@@ -46,6 +61,8 @@ namespace DH {
         GLFWwindow *mWindow = nullptr;
 
         size_t mWidth = 0, mHeight = 0;
+        // Where the window was before it went fullscreen, to put it back
+        glm::ivec2 mWindowedPos{0, 0}, mWindowedSize{0, 0};
         std::string mTitle;
 
         EventCallbackFnc mEventCallback;

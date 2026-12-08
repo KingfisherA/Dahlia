@@ -98,7 +98,7 @@ namespace DH {
 
         void RenderViewport();
 
-        std::string mVersionStr, mVendorStr, mShadingLanguageStr;
+        std::string mVersionStr, mVendorStr, mDeviceStr, mShadingLanguageStr;
 
         bool mIsRunning = true;
         uRef<Display> mWindow;

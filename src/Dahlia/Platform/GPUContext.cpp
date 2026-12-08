@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <array>
+#include <cctype>
 #include <stdexcept>
 
 #include <GLFW/glfw3.h>
@@ -32,6 +35,23 @@ namespace DH
     {
         if (sCurrentContext == this)
             sCurrentContext = nullptr;
+    }
+
+    bool GPUContext::IsSoftwareRenderer()
+    {
+        return IsSoftwareRendererName(GetDeviceName());
+    }
+
+    bool GPUContext::IsSoftwareRendererName(const std::string_view deviceName)
+    {
+        std::string name(deviceName);
+        std::transform(name.begin(), name.end(), name.begin(),
+                       [](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        constexpr std::array<std::string_view, 5> SOFTWARE = {
+          "llvmpipe", "lavapipe", "softpipe", "swiftshader", "microsoft basic render"};
+        return std::any_of(SOFTWARE.begin(), SOFTWARE.end(), [&](const std::string_view software) {
+            return name.find(software) != std::string::npos;
+        });
     }
 
     GPUContext* GPUContext::CreateHeadless(const GraphicsAPI api, uint32_t major, uint32_t minor)

@@ -42,6 +42,7 @@ namespace DH {
         mVersionStr = ctx->GetVersionStr();
 
         mVendorStr = ctx->GetVendorStr();
+        mDeviceStr = ctx->GetDeviceName();
         mShadingLanguageStr = ctx->GetShadingVersionStr();
 
         switch (ctx->GetContextAPI()) {

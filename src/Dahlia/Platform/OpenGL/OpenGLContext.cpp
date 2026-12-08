@@ -74,6 +74,11 @@ namespace DH
         return { (const char*)glGetString(GL_VENDOR) };
     }
 
+    std::string OpenGLContext::GetDeviceName()
+    {
+        return { (const char*)glGetString(GL_RENDERER) };
+    }
+
     std::string OpenGLContext::GetShadingVersionStr()
     {
         return { (const char*)glGetString(GL_SHADING_LANGUAGE_VERSION) };

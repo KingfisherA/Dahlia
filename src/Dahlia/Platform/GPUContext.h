@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 
 #include "Dahlia/Dahlia-API.h"
 
@@ -102,8 +103,21 @@ namespace DH
         virtual void SubmitCompute(const std::function<void(CommandList&)>& record) = 0;
 
         virtual std::string GetVersionStr() = 0;
+        // The company that makes the device, e.g. "NVIDIA", "Apple" or "Mesa" (OpenGL's GL_VENDOR)
         virtual std::string GetVendorStr() = 0;
+        // The device rendering, e.g. "NVIDIA GeForce RTX 4080", "Apple M2" or
+        // "llvmpipe (LLVM 23.1.5, 128 bits)": Vulkan's deviceName, OpenGL's GL_RENDERER or Metal's
+        // device name
+        virtual std::string GetDeviceName() = 0;
         virtual std::string GetShadingVersionStr() = 0;
+
+        // True when the device renders on the CPU: Mesa's llvmpipe, lavapipe or softpipe,
+        // SwiftShader, the Microsoft Basic Render Driver, or (Vulkan) any CPU device type. Much
+        // slower than a GPU, so applications may want to cut down their heaviest work.
+        [[nodiscard]] virtual bool IsSoftwareRenderer();
+
+        // True if a device name is one of the software renderers above (case insensitive)
+        [[nodiscard]] static bool IsSoftwareRendererName(std::string_view deviceName);
 
         virtual void DestroyContext() = 0;
 

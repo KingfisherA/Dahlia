@@ -43,6 +43,8 @@ namespace DH
 
         std::string GetVersionStr() override;
         std::string GetVendorStr() override;
+        std::string GetDeviceName() override;
+        [[nodiscard]] bool IsSoftwareRenderer() override;
         std::string GetShadingVersionStr() override;
 
         void DestroyContext() override;

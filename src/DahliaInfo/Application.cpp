@@ -670,6 +670,8 @@ namespace DH::InfoApplication
         {
             ImGui::Text("Renderer API: %s", mVersionStr.c_str());
             ImGui::Text("Vendor: %s", mVendorStr.c_str());
+            ImGui::Text("Device: %s%s", mDeviceStr.c_str(),
+                        GPUContext::Get()->IsSoftwareRenderer() ? " (software)" : "");
             ImGui::Text("Shading Language Version: %s", mShadingLanguageStr.c_str());
 
             const char* compute = "not supported";

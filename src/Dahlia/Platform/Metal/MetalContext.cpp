@@ -114,6 +114,11 @@ namespace DH
 
     std::string MetalGPUContext::GetVendorStr()
     {
+        return "Apple";
+    }
+
+    std::string MetalGPUContext::GetDeviceName()
+    {
         return mDevice->name()->utf8String();
     }
 

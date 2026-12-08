@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <iostream>
 #include <iterator>
@@ -583,7 +584,37 @@ namespace DH
 
     std::string VulkanGPUContext::GetVendorStr()
     {
+        // PCI vendor IDs, or Khronos vendor IDs (VkVendorId) for vendors without one
+        switch (mDeviceProperties.vendorID)
+        {
+            case 0x1002: return "AMD";
+            case 0x1010: return "Imagination Technologies";
+            case 0x106B: return "Apple";
+            case 0x10DE: return "NVIDIA";
+            case 0x13B5: return "ARM";
+            case 0x14E4: return "Broadcom";
+            case 0x1AE0: return "Google";
+            case 0x5143: return "Qualcomm";
+            case 0x8086: return "Intel";
+            case VK_VENDOR_ID_MESA: return "Mesa";
+            default:
+            {
+                char id[16];
+                std::snprintf(id, sizeof(id), "0x%04X", mDeviceProperties.vendorID);
+                return id;
+            }
+        }
+    }
+
+    std::string VulkanGPUContext::GetDeviceName()
+    {
         return mDeviceProperties.deviceName;
+    }
+
+    bool VulkanGPUContext::IsSoftwareRenderer()
+    {
+        return mDeviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ||
+               IsSoftwareRendererName(mDeviceProperties.deviceName);
     }
 
     std::string VulkanGPUContext::GetShadingVersionStr()

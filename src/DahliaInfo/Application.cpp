@@ -80,9 +80,17 @@ main(int argc, char** argv)
     }
 
     DH::InfoApplication::Application app;
-    if (!app.Init(api, major, minor))
+    try
     {
-        DH_FATAL(main, "Failed to initialise application")
+        if (!app.Init(api, major, minor))
+        {
+            DH_FATAL(main, "Failed to initialise application")
+            return 1;
+        }
+    }
+    catch (const std::exception& e)
+    {
+        DH_FATAL(main, "Failed to initialise application: " << e.what())
         return 1;
     }
     if (samples != 0)

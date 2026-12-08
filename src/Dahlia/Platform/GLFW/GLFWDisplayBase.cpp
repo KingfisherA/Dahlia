@@ -1,3 +1,5 @@
+#include <stdexcept>
+#include <string>
 #include <GLFW/glfw3.h>
 
 #include "Dahlia/Events/Events.h"
@@ -43,6 +45,14 @@ namespace DH
 
         mWindow = glfwCreateWindow(
           (int)props.width, (int)props.height, props.title.c_str(), nullptr, nullptr);
+        if (mWindow == nullptr)
+        {
+            // E.g. the driver doesn't support the requested OpenGL version
+            const char* description = nullptr;
+            glfwGetError(&description);
+            throw std::runtime_error(std::string("Failed to create a window: ") +
+                                     (description ? description : "unknown GLFW error"));
+        }
         glfwSetWindowUserPointer(mWindow, (void*)this);
 
         // Set GLFW callbacks

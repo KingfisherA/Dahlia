@@ -49,6 +49,9 @@ namespace DH
 
         CheckGLErrors("OpenGLContext::InitOpenGLFunctionBindings");
         DH_LOG(Green, OpenGL GLEW API, "GLEW Initialised OK!");
+        DH_LOG(Green, DH::OpenGLContext,
+               "Selected " << (const char*)glGetString(GL_RENDERER) << " (OpenGL "
+                           << (const char*)glGetString(GL_VERSION) << ")");
     }
 
     void OpenGLContext::WaitIdle()

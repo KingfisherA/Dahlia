@@ -17,12 +17,17 @@ add_library(ImGui STATIC
   ${IMGUI_DIR}/imgui_tables.cpp
   ${IMGUI_DIR}/imgui_widgets.cpp
 )
-# <ImGui/imgui.h> for Dahlia code, "imgui.h" / "backends/..." for ImGui's own sources
+# <ImGui/imgui.h> for Dahlia code, "imgui.h" / "backends/..." for ImGui's own sources. When installed,
+# the headers are in <prefix>/include/ImGui.
 target_include_directories(ImGui PUBLIC
-  ${CMAKE_CURRENT_SOURCE_DIR}
-  ${IMGUI_DIR}
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+  $<BUILD_INTERFACE:${IMGUI_DIR}>
+  $<INSTALL_INTERFACE:include>
+  $<INSTALL_INTERFACE:include/ImGui>
 )
+set_target_properties(ImGui PROPERTIES DEBUG_POSTFIX d)
 dahlia_target_defaults(ImGui)
+add_library(Dahlia::ImGui ALIAS ImGui)
 
 # ---- SPIRV-Cross ----------------------------------------------------------------------------------
 # Translates SPIR-V shaders to GLSL 410 (OpenGL) and MSL (Metal) at runtime.

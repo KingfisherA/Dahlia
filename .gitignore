@@ -54,3 +54,6 @@ CMakeFiles/
 # Build output (always configured in ./build)
 build/
 cmake-build-*/
+
+# Install output (cmake --install build)
+install/

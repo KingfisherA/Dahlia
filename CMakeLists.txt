@@ -40,6 +40,12 @@ find_package(Vulkan QUIET)
 option(DH_ENABLE_VULKAN "Build the Vulkan backend (needs Vulkan 1.3)" ${Vulkan_FOUND})
 option(DH_ENABLE_METAL "Build the Metal backend (Apple only)" ${APPLE})
 set(DH_METAL_CPP_DIR "/opt/metal-cpp_macOS26_iOS26-beta" CACHE PATH "metal-cpp headers")
+option(DH_INSTALL "Generate the install target (headers, libraries and CMake package)" ON)
+
+# `cmake --install build` installs to ./install unless a prefix is given
+if(PROJECT_IS_TOP_LEVEL AND CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+  set(CMAKE_INSTALL_PREFIX ${PROJECT_SOURCE_DIR}/install CACHE PATH "Install prefix" FORCE)
+endif()
 
 if(DH_ENABLE_VULKAN AND NOT Vulkan_FOUND)
   message(FATAL_ERROR "DH_ENABLE_VULKAN is ON but no Vulkan SDK/loader was found")
@@ -87,4 +93,14 @@ add_subdirectory(Libraries)
 add_subdirectory(src/Dahlia Dahlia)
 if(DH_BUILD_INFO_APP)
   add_subdirectory(src/DahliaInfo DahliaInfo)
+endif()
+
+# ---- Install --------------------------------------------------------------------------------------
+# Installs the headers, Dahlia (.dll/.lib on Windows, .dylib on macOS), DahliaTools and ImGui, and a
+# CMake package so applications can use:
+#
+#   find_package(Dahlia CONFIG REQUIRED)    # CMAKE_PREFIX_PATH=<prefix>
+#   target_link_libraries(MyApp PRIVATE Dahlia::Dahlia)
+if(DH_INSTALL)
+  include(DahliaInstall)
 endif()

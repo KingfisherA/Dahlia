@@ -6,9 +6,13 @@ add_library(DahliaTools STATIC
   Tools/Strings.h
   Tools/Threading.h
 )
-target_include_directories(DahliaTools PRIVATE ${PROJECT_SOURCE_DIR}/src)
-target_compile_definitions(DahliaTools PRIVATE DH_BUILD)
+target_include_directories(DahliaTools PUBLIC
+  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
+  $<INSTALL_INTERFACE:include>
+)
+set_target_properties(DahliaTools PROPERTIES DEBUG_POSTFIX d)
 dahlia_target_defaults(DahliaTools)
+add_library(Dahlia::DahliaTools ALIAS DahliaTools)
 
 # ---- Dahlia ---------------------------------------------------------------------------------------
 add_library(Dahlia SHARED
@@ -52,13 +56,20 @@ add_library(Dahlia SHARED
   Utilities/IO.cpp
 )
 dahlia_target_defaults(Dahlia)
+set_target_properties(Dahlia PROPERTIES DEBUG_POSTFIX d)
+add_library(Dahlia::Dahlia ALIAS Dahlia)
 
-# Public headers include glm, GLEW and ImGui (<ImGui/imgui.h>), so applications get these too
-target_include_directories(Dahlia PUBLIC
-  ${PROJECT_SOURCE_DIR}/src
-  ${PROJECT_SOURCE_DIR}/Libraries
-  ${PROJECT_SOURCE_DIR}/Libraries/ImGui
-  ${GLEW_INCLUDE_DIRS}
+# Public headers include glm and ImGui (<ImGui/imgui.h> and <imgui.h>), so applications get these
+# too. When installed, ImGui's headers are in <prefix>/include/ImGui.
+target_include_directories(Dahlia
+  PUBLIC
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/Libraries>
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/Libraries/ImGui>
+    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:include/ImGui>
+  PRIVATE
+    ${GLEW_INCLUDE_DIRS}
 )
 target_compile_definitions(Dahlia
   PUBLIC GLM_ENABLE_EXPERIMENTAL
@@ -70,11 +81,12 @@ target_compile_options(Dahlia PRIVATE
 target_link_libraries(Dahlia
   PUBLIC
     glm::glm
+    # Utilities/PathUtils.h includes <boost/filesystem.hpp>
+    Boost::filesystem
   PRIVATE
     DahliaTools
     ImGui
     glfw
-    Boost::filesystem
     OpenGL::GL
     $<IF:$<TARGET_EXISTS:GLEW::glew_s>,GLEW::glew_s,GLEW::GLEW>
     Freetype::Freetype

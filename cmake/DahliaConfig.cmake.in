@@ -1,0 +1,28 @@
+# CMake package for the Dahlia graphics engine.
+#
+#   find_package(Dahlia CONFIG REQUIRED)
+#   target_link_libraries(MyApp PRIVATE Dahlia::Dahlia)
+#
+# Targets:
+#   Dahlia::Dahlia        The engine (shared library)
+#   Dahlia::DahliaTools   String and threading helpers (static)
+#   Dahlia::ImGui         Dear ImGui core (static). Share Dahlia's ImGui context with
+#                         GRAPHICS_APP_INIT_IMGUI_CTX (Dahlia/Application/GraphicsApp.h).
+#
+# Functions:
+#   dahlia_compile_shaders()   Compile GLSL shaders to SPIR-V (needs glslc), see DahliaShaders.cmake
+#
+# On Windows, Dahlia.dll is in <prefix>/bin. Put it on PATH or copy it next to your executable,
+# e.g. with $<TARGET_RUNTIME_DLLS:MyApp> in a POST_BUILD step.
+
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+# Used by Dahlia's public headers
+find_dependency(glm CONFIG)
+find_dependency(Boost CONFIG COMPONENTS filesystem)
+
+include(${CMAKE_CURRENT_LIST_DIR}/DahliaTargets.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/DahliaShaders.cmake)
+
+check_required_components(Dahlia)

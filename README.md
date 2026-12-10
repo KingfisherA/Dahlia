@@ -148,8 +148,9 @@ On macOS with Homebrew:
 brew install cmake ninja shaderc boost glfw glm glew freetype vulkan-loader
 ```
 
-On Windows (ARM64 for now) you need Visual Studio 2022 or newer with the *MSVC ARM64 build tools*,
-CMake 3.24+ and git. Everything else is set up by the scripts: the libraries are compiled by
+On Windows (ARM64 for now) you need Visual Studio 2022 or newer with the *MSVC ARM64 build tools*
+and the *C++ Clang Compiler for Windows* component, CMake 3.24+ and git. Dahlia and its libraries
+are compiled with clang-cl (the `arm64-windows-clangcl` triplet in `cmake/triplets`). Everything else is set up by the scripts: the libraries are compiled by
 [vcpkg](https://vcpkg.io) (a submodule in `Libraries/vcpkg`, manifest in `vcpkg.json`). Install the
 LunarG Vulkan SDK (ARM64 and x64, pinned in `Scripts/VulkanSDKVersion.txt`) once, from an
 **elevated** PowerShell:
@@ -308,7 +309,7 @@ endif()
 
 Dahlia's public headers use glm and Boost.Filesystem, so `find_package(Dahlia)` also needs to find
 those. On Windows, use the same vcpkg packages Dahlia was built with: add
-`<Dahlia build>/vcpkg_installed/arm64-windows-static-md` to `CMAKE_PREFIX_PATH`.
+`<Dahlia build>/vcpkg_installed/arm64-windows-clangcl` to `CMAKE_PREFIX_PATH`.
 
 Or as a subdirectory:
 

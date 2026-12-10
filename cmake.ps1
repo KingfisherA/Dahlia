@@ -7,12 +7,13 @@
 #   ./cmake.ps1 --install ./build                      # install to ./install
 #
 # Before running cmake it:
-#   - enters the VS developer environment for ARM64 (cl, link, ninja on PATH)
+#   - enters the VS developer environment for ARM64 (clang-cl, lld-link, ninja on PATH)
 #   - sets VULKAN_SDK to the LunarG SDK (install it with Scripts/Install-VulkanSDK.ps1) and puts
 #     its Bin (glslc) on PATH
 #   - sets DH_MESA_DIR to Mesa's software renderers (Scripts/Install-Mesa.ps1) for -DDH_USE_MESA=ON
 #   - fetches the git submodules and bootstraps vcpkg (Libraries/vcpkg) if needed
-#   - when configuring, adds -G Ninja and the vcpkg toolchain/triplets unless they were given
+#   - when configuring, adds -G Ninja, clang-cl as the compiler and the vcpkg toolchain/triplets
+#     (cmake/triplets/arm64-windows-clangcl.cmake) unless they were given
 #
 # The calling shell's environment is restored afterwards.
 #
@@ -24,8 +25,11 @@ $ErrorActionPreference = 'Stop'
 
 # Only ARM64 for now. x64 will use x64 / x64-windows-static-md / the -X64 Vulkan SDK.
 $Arch = 'arm64'
-$VcpkgTriplet = 'arm64-windows-static-md'
-$VcpkgHostTriplet = 'arm64-windows'
+# Everything is compiled with clang-cl (Visual Studio's "C++ Clang Compiler for Windows" component):
+# Dahlia itself and, through the arm64-windows-clangcl triplet in cmake/triplets (static libraries,
+# the DLL C runtime), its vcpkg dependencies.
+$VcpkgTriplet = 'arm64-windows-clangcl'
+$VcpkgHostTriplet = 'arm64-windows-clangcl'
 $VulkanSdkArch = 'ARM64'
 
 $Root = $PSScriptRoot
@@ -139,6 +143,9 @@ try {
         }
         if (-not (Test-HasArg '^-DVCPKG_TARGET_TRIPLET[:=]')) { $extra += "-DVCPKG_TARGET_TRIPLET=$VcpkgTriplet" }
         if (-not (Test-HasArg '^-DVCPKG_HOST_TRIPLET[:=]')) { $extra += "-DVCPKG_HOST_TRIPLET=$VcpkgHostTriplet" }
+        if (-not (Test-HasArg '^-DVCPKG_OVERLAY_TRIPLETS[:=]')) { $extra += "-DVCPKG_OVERLAY_TRIPLETS=$Root\cmake\triplets" }
+        if (-not (Test-HasArg '^-DCMAKE_C_COMPILER[:=]')) { $extra += '-DCMAKE_C_COMPILER=clang-cl' }
+        if (-not (Test-HasArg '^-DCMAKE_CXX_COMPILER[:=]')) { $extra += '-DCMAKE_CXX_COMPILER=clang-cl' }
         $CMakeArgs = $extra + $CMakeArgs
     }
 

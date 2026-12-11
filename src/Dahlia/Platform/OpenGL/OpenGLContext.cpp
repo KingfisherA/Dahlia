@@ -19,6 +19,13 @@ namespace DH
     {
         glewExperimental = GL_TRUE;
         GLenum glewError = glewInit();
+#ifdef GLEW_ERROR_NO_GLX_DISPLAY
+        // Linux: a GLX build of GLEW (e.g. Ubuntu's) loads the core GL functions and then fails
+        // here, because the context is EGL (GLFW on Wayland) and there is no GLX display. Dahlia
+        // uses no GLX extensions, so the context is usable.
+        if (glewError == GLEW_ERROR_NO_GLX_DISPLAY)
+            glewError = GLEW_OK;
+#endif
         if (glewError != GLEW_OK)
         {
             DH_FATAL(DH::OpenGLContext, (const char*)glewGetErrorString(glewError));

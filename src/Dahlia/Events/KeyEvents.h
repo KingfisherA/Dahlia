@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "Dahlia/Dahlia-API.h"
 #include "Dahlia/Events/Events.h"
 

@@ -1,7 +1,7 @@
-# Windows ARM64 port: summary
+# Windows port: summary
 
-What was done to build and run Dahlia on Windows ARM64 (December 2026). Windows x64 is the next
-step.
+What was done to build and run Dahlia on Windows ARM64 (December 2026), and then Windows x64
+(see "Windows x64" at the end).
 
 ## Toolchain and dependencies
 
@@ -151,6 +151,64 @@ templates, inline functions or header-only classes.
   Switching it to `std::filesystem` would drop Boost from the public interface and from consumers.
 - **`GUI/ImSpinner.h`**: does not compile against ImGui 1.92 (`ImFont::FindGlyph` moved to
   `ImFontBaked`). It is unused and not installed.
-- **x64**: extend `cmake.ps1` with an architecture switch (x64, an `x64-windows-clangcl` triplet, the `-X64`
-  Vulkan SDK, `C:\Mesa\X64`). Use that rather than reviving `Scripts/Configure_WinX64.ps1`.
-- Nothing has been committed yet.
+- **x64 Mesa under emulation**: see the x64 section. lavapipe's JIT code stops with an illegal
+  instruction under the ARM64 machine's x64 emulation.
+- `Scripts/Configure_WinX64.ps1` is superseded by `cmake.ps1 -Arch x64`.
+
+## Windows x64 (December 2026)
+
+x64 is built with the same wrapper, compiled with clang-cl, for **CPUs with AVX2**
+(`/arch:AVX2`: Haswell, Zen and later). On the ARM64 VM it is cross-compiled and the x64 programs
+run under Windows' x64 emulation.
+
+```powershell
+./cmake.ps1 -Arch x64 -S . -B build-x64-release "-DCMAKE_BUILD_TYPE=Release"
+./cmake.ps1 --build ./build-x64-release
+./cmake.ps1 --install ./build-x64-release        # to ./install-x64 (Debug: build-x64, same prefix)
+```
+
+- **`cmake.ps1 -Arch arm64|x64`**: the argument is removed before CMake sees it. `--build` and
+  `--install` take the architecture from the build folder's `VCPKG_TARGET_TRIPLET`, so only
+  configure needs it. The default is arm64. For x64 it:
+  - enters the developer environment with `-arch=x64 -host_arch=<this machine>`, which gives the
+    x64 libraries;
+  - uses the `C:\VulkanSDK\<ver>-X64` SDK and `C:\Mesa\X64`;
+  - installs to `./install-x64` unless `CMAKE_INSTALL_PREFIX` is given.
+- **Cross-compiling**: on an ARM64 machine the native ARM64 clang-cl compiles for x64
+  (`CMAKE_<LANG>_COMPILER_TARGET=x86_64-pc-windows-msvc`). `CMAKE_SYSTEM_NAME=Windows` and
+  `CMAKE_SYSTEM_PROCESSOR=AMD64` are set too, so that `CMAKE_SYSTEM_PROCESSOR` is the target's.
+  On an x64 machine none of this is added.
+- **AVX2 everywhere**: `/arch:AVX2` reaches every target (Dahlia, ImGui, SPIRV-Cross, msdfgen,
+  DahliaInfo) through `CFLAGS`/`CXXFLAGS`, which CMake reads into `CMAKE_C_FLAGS`/
+  `CMAKE_CXX_FLAGS` when a build folder is first configured. vcpkg's libraries get it through
+  the triplet.
+- **`cmake/triplets/x64-windows-clangcl.cmake`**: as the arm64 triplet, plus
+  `VCPKG_C_FLAGS`/`VCPKG_CXX_FLAGS` set to `/arch:AVX2`. It chainloads
+  `clang-cl-x64-toolchain.cmake`, which sets the x64 compiler target and then includes the
+  unchanged `clang-cl-toolchain.cmake`. Keeping that file unchanged keeps the arm64 ports' ABI
+  hashes, so they are not rebuilt. The host triplet stays the machine's own
+  (`arm64-windows-clangcl`), so build tools run natively.
+- **Mesa x64**: `Scripts/Install-Mesa.ps1 -Arch X64 -NoVulkanRegistration` (MSYS2 `clang64`).
+  It is not registered, so the ARM64 setup is unchanged.
+
+Verified on the ARM64 VM:
+
+- Release and Debug build cleanly, with only the existing third-party warnings: clang-cl's unused
+  `/Zc:preprocessor` and msdfgen's `fopen`. Both are installed to `install-x64`.
+- `Dahlia.dll`, `DahliaInfo.exe` and the vcpkg libraries are `x86_64` (`llvm-readobj`).
+  `Dahlia.dll` uses AVX registers (ymm).
+- The emulator runs AVX2, FMA, BMI2 and F16C code: CPUID reports them, and a test program using
+  them runs.
+- `DahliaInfo --vulkan` with x64 lavapipe (`VK_ADD_DRIVER_FILES` pointing at
+  `C:\Mesa\X64`'s `lvp_icd` json) selects llvmpipe. It then stops with `0xC000001D` (illegal
+  instruction) in a module with no name: code that lavapipe's LLVM JIT generated, which the
+  emulator does not accept. The same happens with `LP_NATIVE_VECTOR_WIDTH=128`. This needs a real
+  x64 machine (or GPU) to check; the ARM64 build runs on the ARM64 Mesa.
+
+## `cmake.ps1`: reconfiguring keeps the folder's architecture (December 2026)
+
+Configuring an existing build folder again without `-Arch` used to fall back to arm64. For an x64
+folder (`./cmake.ps1 -S . -B build-x64-release`), that rewrote the cached vcpkg triplet to arm64,
+and the next build linked x64 objects against the ARM64 libraries. A configure now reads the
+architecture from the cache of its `-B` folder, as `--build` and `--install` already did. The same
+change is in Space Visualiser's and SCESS's `cmake.ps1`.

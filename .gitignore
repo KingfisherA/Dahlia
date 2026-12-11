@@ -54,7 +54,9 @@ CMakeFiles/
 # Build output (always configured in ./build)
 build/
 build-release/
+build-x64*/
 cmake-build-*/
 
-# Install output (cmake --install build)
+# Install output (cmake --install build; install-x64 for -Arch x64)
 install/
+install-x64/

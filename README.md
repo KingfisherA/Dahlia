@@ -160,9 +160,11 @@ sudo apt install cmake ninja-build clang lld pkg-config glslc \
 `lld` is needed for ThinLTO in Release builds. `vulkan-tools` (`vulkaninfo`),
 `vulkan-validationlayers` and `mesa-utils` (`glxinfo`/`eglinfo`) are optional. See `UbuntuPort.md`.
 
-On Windows (ARM64 for now) you need Visual Studio 2022 or newer with the *MSVC ARM64 build tools*
-and the *C++ Clang Compiler for Windows* component, CMake 3.24+ and git. Dahlia and its libraries
-are compiled with clang-cl (the `arm64-windows-clangcl` triplet in `cmake/triplets`). Everything else is set up by the scripts: the libraries are compiled by
+On Windows (ARM64 and x64) you need Visual Studio 2022 or newer with the *MSVC ARM64 build tools*
+and/or the *MSVC x64/x86 build tools*, the *C++ Clang Compiler for Windows* component, CMake 3.24+
+and git. Dahlia and its libraries are compiled with clang-cl (the `arm64-windows-clangcl` and
+`x64-windows-clangcl` triplets in `cmake/triplets`); x64 code is compiled for CPUs with AVX2
+(`/arch:AVX2`). Everything else is set up by the scripts: the libraries are compiled by
 [vcpkg](https://vcpkg.io) (a submodule in `Libraries/vcpkg`, manifest in `vcpkg.json`). Install the
 LunarG Vulkan SDK (ARM64 and x64, pinned in `Scripts/VulkanSDKVersion.txt`) once, from an
 **elevated** PowerShell:
@@ -195,15 +197,26 @@ The `Scripts/Configure_*` scripts configure the same directory for each platform
 
 ### Windows
 
-Use the `cmake.ps1` wrapper for every CMake command. It enters the Visual Studio ARM64 developer
-environment, sets `VULKAN_SDK` and the vcpkg variables, fetches the submodules and bootstraps vcpkg,
-then passes its arguments to CMake. When configuring it adds `-G Ninja` and the vcpkg toolchain.
+Use the `cmake.ps1` wrapper for every CMake command. It enters the Visual Studio developer
+environment for the target architecture, sets `VULKAN_SDK` and the vcpkg variables, fetches the
+submodules and bootstraps vcpkg, then passes its arguments to CMake. When configuring it adds
+`-G Ninja`, clang-cl and the vcpkg toolchain.
 
 ```powershell
-./cmake.ps1 -S . -B build                                  # Debug
+./cmake.ps1 -S . -B build                                  # Debug, ARM64
 ./cmake.ps1 -S . -B build "-DCMAKE_BUILD_TYPE=Release"     # or Release
 ./cmake.ps1 --build ./build
 ./cmake.ps1 --install ./build                              # to ./install
+```
+
+`-Arch x64` builds for x64 (AVX2) instead, and installs to `./install-x64`. `--build` and
+`--install` read the architecture from the build folder. On an ARM64 machine the native clang-cl
+cross-compiles x64 and the x64 programs run under emulation.
+
+```powershell
+./cmake.ps1 -Arch x64 -S . -B build-x64 "-DCMAKE_BUILD_TYPE=Release"
+./cmake.ps1 --build ./build-x64
+./cmake.ps1 --install ./build-x64                          # to ./install-x64
 ```
 
 The first configure compiles the vcpkg dependencies, which takes a while. The DLLs that

@@ -57,6 +57,14 @@ add_library(Dahlia SHARED
 )
 dahlia_target_defaults(Dahlia)
 set_target_properties(Dahlia PROPERTIES DEBUG_POSTFIX d)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # libDahlia.so.<major>.<minor>, the SONAME applications record. 0.x minor versions may break
+  # compatibility (see DahliaInstall.cmake), so the minor version is part of it.
+  set_target_properties(Dahlia PROPERTIES
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+  )
+endif()
 add_library(Dahlia::Dahlia ALIAS Dahlia)
 
 # Public headers include glm and ImGui (<ImGui/imgui.h> and <imgui.h>), so applications get these

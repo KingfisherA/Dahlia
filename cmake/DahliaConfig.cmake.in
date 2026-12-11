@@ -13,7 +13,8 @@
 #   dahlia_compile_shaders()   Compile GLSL shaders to SPIR-V (needs glslc), see DahliaShaders.cmake
 #
 # On Windows, Dahlia.dll is in <prefix>/bin. Put it on PATH or copy it next to your executable,
-# e.g. with $<TARGET_RUNTIME_DLLS:MyApp> in a POST_BUILD step.
+# e.g. with $<TARGET_RUNTIME_DLLS:MyApp> in a POST_BUILD step. On macOS and Linux, executables
+# built against the package get <prefix>/lib in their build tree RPATH.
 
 @PACKAGE_INIT@
 

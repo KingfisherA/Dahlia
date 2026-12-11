@@ -136,7 +136,8 @@ text->DrawText(cmd, glm::ortho(0.0f, width, height, 0.0f, -1.0f, 1.0f));
 ## Requirements
 
 - CMake 3.24 or newer, and Ninja
-- A C++20 compiler (Clang/AppleClang, GCC or MSVC)
+- Clang with C++20: AppleClang on macOS, clang-cl on Windows, clang on Linux. Other compilers
+  (GCC, MSVC's `cl`) are rejected when configuring
 - `glslc`, from the [Vulkan SDK](https://vulkan.lunarg.com) or shaderc
 - Boost (filesystem), GLFW 3, GLM, GLEW and FreeType
 - Optional: the Vulkan SDK (Vulkan backend) and
@@ -147,6 +148,17 @@ On macOS with Homebrew:
 ```sh
 brew install cmake ninja shaderc boost glfw glm glew freetype vulkan-loader
 ```
+
+On Ubuntu (tested on 26.04, ARM64):
+
+```sh
+sudo apt install cmake ninja-build clang lld pkg-config glslc \
+  libboost-filesystem-dev libglfw3-dev libglm-dev libglew-dev libfreetype-dev \
+  libvulkan-dev mesa-vulkan-drivers vulkan-tools vulkan-validationlayers mesa-utils
+```
+
+`lld` is needed for ThinLTO in Release builds. `vulkan-tools` (`vulkaninfo`),
+`vulkan-validationlayers` and `mesa-utils` (`glxinfo`/`eglinfo`) are optional. See `UbuntuPort.md`.
 
 On Windows (ARM64 for now) you need Visual Studio 2022 or newer with the *MSVC ARM64 build tools*
 and the *C++ Clang Compiler for Windows* component, CMake 3.24+ and git. Dahlia and its libraries
@@ -220,6 +232,32 @@ backends on the CPU: llvmpipe for OpenGL 4.6 and lavapipe for Vulkan 1.4.
 Mesa prints `ZINK: failed to choose pdev` while it probes for a GPU before falling back to llvmpipe;
 it is harmless.
 
+### Linux
+
+The system packages and the `cmake.sh` wrapper, as on macOS. `cmake.sh` tells macOS from Linux:
+on Linux it selects `clang` and `clang++`, and on macOS it adds Homebrew's paths. Plain `cmake`
+also gets clang on Linux: `CMakeLists.txt` selects it unless a compiler is given with
+`-DCMAKE_<LANG>_COMPILER` (`CC`/`CXX` are ignored), and stops if the compiler isn't Clang.
+
+```sh
+./cmake.sh -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug   # or Release
+./cmake.sh --build build
+./cmake.sh --install build                                  # to ./install
+```
+
+A build directory configured with another compiler has to be deleted first.
+
+GLFW runs natively on Wayland (EGL) or on X11 (GLX). To use X11 in a Wayland session, set
+`XDG_SESSION_TYPE=x11` and unset `WAYLAND_DISPLAY` (unsetting `WAYLAND_DISPLAY` alone is not enough). Mesa's software renderers need no build
+option: `mesa-vulkan-drivers` provides lavapipe, which the Vulkan loader finds on its own (and is
+the only device in VMs without a Vulkan driver), and `LIBGL_ALWAYS_SOFTWARE=1` puts OpenGL on
+llvmpipe:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 ./build/DahliaInfo/DahliaInfo     # OpenGL on llvmpipe
+VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json ./build/DahliaInfo/DahliaInfo --vulkan   # force lavapipe
+```
+
 ### Installing
 
 `cmake --install build` (`./cmake.ps1 --install ./build` on Windows) installs Dahlia to `./install`
@@ -228,12 +266,12 @@ by default (`--prefix <dir>` to change it):
 | Path                     | Contents                                                          |
 |--------------------------|-------------------------------------------------------------------|
 | `bin/`                   | `Dahlia.dll` and `.pdb` (Windows)                                  |
-| `lib/`                   | `Dahlia.lib`, `DahliaTools.lib`, `ImGui.lib`; `libDahlia.dylib` on macOS |
+| `lib/`                   | `Dahlia.lib`, `DahliaTools.lib`, `ImGui.lib`; `libDahlia.dylib` on macOS; `libDahlia.so` (a link to `libDahlia.so.0.1`), `libDahliaTools.a`, `libImGui.a` on Linux |
 | `include/Dahlia/`        | Engine headers                                                    |
 | `include/ImGui/`         | Dear ImGui headers                                                |
 | `lib/cmake/Dahlia/`      | CMake package (`DahliaConfig.cmake`)                              |
 
-Debug libraries have a `d` suffix (`Dahliad.dll`), so Debug and Release can be installed to the
+Debug libraries have a `d` suffix (`Dahliad.dll`, `libDahliad.so`), so Debug and Release can be installed to the
 same prefix.
 
 Outputs:
@@ -243,6 +281,26 @@ Outputs:
 | `build/Dahlia/`            | `libDahlia` (shared), `libDahliaTools`  |
 | `build/DahliaInfo/`        | `DahliaInfo` executable                 |
 | `build/DahliaInfo/DahliaInfo.app` | macOS app bundle (see below)     |
+
+### Debian packages (Linux)
+
+On Linux, `cmake --build <build> --target package` (or `cpack` in the build directory) makes three
+`.deb` packages with CPack (`cmake/DahliaPackaging.cmake`). Make them from a Release build:
+
+```sh
+./cmake.sh -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release --target package
+sudo apt install ./build-release/libdahlia_*.deb ./build-release/libdahlia-dev_*.deb
+```
+
+| Package         | Contents                                                                 |
+|-----------------|--------------------------------------------------------------------------|
+| `libdahlia`     | `/usr/lib/libDahlia.so.0.1`, needed to run applications                  |
+| `libdahlia-dev` | Headers, static libraries and the CMake package in `/usr`, so `find_package(Dahlia CONFIG)` needs no `CMAKE_PREFIX_PATH` |
+| `dahlia-info`   | `/usr/bin/DahliaInfo`                                                    |
+
+The library dependencies are worked out by `dpkg-shlibdeps`. Set `DH_PACKAGE_MAINTAINER` to fill in
+the packages' maintainer field.
 
 ### Options
 

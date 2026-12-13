@@ -139,21 +139,22 @@ text->DrawText(cmd, glm::ortho(0.0f, width, height, 0.0f, -1.0f, 1.0f));
 - Clang with C++20: AppleClang on macOS, clang-cl on Windows, clang on Linux. Other compilers
   (GCC, MSVC's `cl`) are rejected when configuring
 - `glslc`, from the [Vulkan SDK](https://vulkan.lunarg.com) or shaderc
-- Boost (filesystem), GLFW 3, GLM, GLEW and FreeType
+- Boost (filesystem), GLFW 3, GLM and FreeType. The OpenGL loader (GLAD) is vendored in
+  `Libraries/glad`
 - Optional: the Vulkan SDK (Vulkan backend) and
   [metal-cpp](https://developer.apple.com/metal/cpp/) (Metal backend)
 
 On macOS with Homebrew:
 
 ```sh
-brew install cmake ninja shaderc boost glfw glm glew freetype vulkan-loader
+brew install cmake ninja shaderc boost glfw glm freetype vulkan-loader
 ```
 
 On Ubuntu (tested on 26.04, ARM64):
 
 ```sh
 sudo apt install cmake ninja-build clang lld pkg-config glslc \
-  libboost-filesystem-dev libglfw3-dev libglm-dev libglew-dev libfreetype-dev \
+  libboost-filesystem-dev libglfw3-dev libglm-dev libfreetype-dev \
   libvulkan-dev mesa-vulkan-drivers vulkan-tools vulkan-validationlayers mesa-utils
 ```
 

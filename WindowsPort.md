@@ -9,7 +9,7 @@ What was done to build and run Dahlia on Windows ARM64 (December 2026), and then
 |---|---|
 | Compiler | **clang-cl** (VS 2026's "C++ Clang Compiler for Windows" component, `VC\Tools\Llvm\ARM64\bin`) and `lld-link`, with MSVC 14.52's ARM64 headers, C++ library and `/MD` runtime. Dahlia, its vcpkg libraries, Space Visualiser and SCESS are all compiled with it |
 | Generator | Ninja (the copy that ships with VS) |
-| Libraries | vcpkg in manifest mode: submodule at `Libraries/vcpkg`, `vcpkg.json` (Boost.Filesystem, GLFW, GLM, GLEW, FreeType), triplet `arm64-windows-clangcl` (below) |
+| Libraries | vcpkg in manifest mode: submodule at `Libraries/vcpkg`, `vcpkg.json` (Boost.Filesystem, GLFW, GLM, FreeType), triplet `arm64-windows-clangcl` (below) |
 | Vulkan SDK | LunarG 1.4.363.1, ARM64 **and** x64, from `Scripts/Install-VulkanSDK.ps1` (needs admin), installed to `C:\VulkanSDK\<ver>-ARM64` and `C:\VulkanSDK\<ver>-X64`. The version is pinned in `Scripts/VulkanSDKVersion.txt` |
 | Software rendering | Mesa 26.3.1 (llvmpipe + lavapipe) from `Scripts/Install-Mesa.ps1` (no admin) to `C:\Mesa\ARM64` |
 
@@ -73,8 +73,8 @@ Space Visualiser and SCESS have copies of the same two files.
   - Backend implementation headers (`Platform/{Metal,OpenGL,Vulkan,GLFW}`) and the broken
     `GUI/ImSpinner.h` are not installed.
 - **Interface changes**: include directories use `BUILD_INTERFACE`/`INSTALL_INTERFACE`.
-  `Boost::filesystem` is now PUBLIC (needed by `PathUtils.h`), and GLEW's include directory is now
-  PRIVATE.
+  `Boost::filesystem` is now PUBLIC (needed by `PathUtils.h`). (GLEW has since been replaced by
+  the vendored GLAD loader, whose include directory is PRIVATE.)
 - **`DahliaShaders.cmake`**: a missing glslc is only an error when `dahlia_compile_shaders` is
   called.
 - **DahliaInfo runtime DLLs**: these are copied by an always-run target (`DahliaInfoRuntimeDlls`),

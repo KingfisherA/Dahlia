@@ -1,4 +1,4 @@
-#include <GL/glew.h>
+#include <glad/gl.h>
 #include <GLFW/glfw3.h>
 
 #include "Dahlia/Graphics/GraphicsPipeline.h"
@@ -17,23 +17,19 @@ namespace DH
 
     void OpenGLContext::InitOpenGLFunctionBindings()
     {
-        glewExperimental = GL_TRUE;
-        GLenum glewError = glewInit();
-#ifdef GLEW_ERROR_NO_GLX_DISPLAY
-        // Linux: a GLX build of GLEW (e.g. Ubuntu's) loads the core GL functions and then fails
-        // here, because the context is EGL (GLFW on Wayland) and there is no GLX display. Dahlia
-        // uses no GLX extensions, so the context is usable.
-        if (glewError == GLEW_ERROR_NO_GLX_DISPLAY)
-            glewError = GLEW_OK;
-#endif
-        if (glewError != GLEW_OK)
+        // GLFW resolves the entry points, so this works with GLX, EGL (Wayland), WGL and CGL alike
+        const int version = gladLoadGL(reinterpret_cast<GLADloadfunc>(glfwGetProcAddress));
+        if (version == 0)
         {
-            DH_FATAL(DH::OpenGLContext, (const char*)glewGetErrorString(glewError));
+            DH_FATAL(DH::OpenGLContext, "Failed to load the OpenGL functions");
             return;
         }
-        // glewInit can raise a spurious GL_INVALID_ENUM on core profiles
-        while (glGetError() != GL_NO_ERROR)
+        const int major = GLAD_VERSION_MAJOR(version);
+        const int minor = GLAD_VERSION_MINOR(version);
+        if (major < 4 || (major == 4 && minor < 1))
         {
+            DH_FATAL(DH::OpenGLContext, "OpenGL 4.1 is required, but the context is " << major << "." << minor);
+            return;
         }
 
         GLint value = 0;
@@ -55,7 +51,7 @@ namespace DH
         glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
 
         CheckGLErrors("OpenGLContext::InitOpenGLFunctionBindings");
-        DH_LOG(Green, OpenGL GLEW API, "GLEW Initialised OK!");
+        DH_LOG(Green, DH::OpenGLContext, "GLAD loaded OpenGL " << major << "." << minor);
         DH_LOG(Green, DH::OpenGLContext,
                "Selected " << (const char*)glGetString(GL_RENDERER) << " (OpenGL "
                            << (const char*)glGetString(GL_VERSION) << ")");

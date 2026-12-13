@@ -37,6 +37,9 @@
 vcpkg_installed/
 Old/
 include/
+# ...except the vendored GLAD loader's headers
+!Libraries/glad/include/
+!Libraries/glad/include/
 Python/
 libs/
 .vs/
@@ -55,6 +58,7 @@ CMakeFiles/
 build/
 build-release/
 build-x64*/
+build-arm64*/
 cmake-build-*/
 
 # Install output (cmake --install build; install-x64 for -Arch x64)

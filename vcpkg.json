@@ -8,7 +8,6 @@
     { "name": "boost-filesystem", "platform": "windows" },
     { "name": "glfw3", "platform": "windows" },
     { "name": "glm", "platform": "windows" },
-    { "name": "glew", "platform": "windows" },
     { "name": "freetype", "platform": "windows" }
   ]
 }

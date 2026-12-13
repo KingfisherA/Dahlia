@@ -45,10 +45,12 @@ function(dahlia_target_defaults TARGET)
     $<$<CONFIG:Release>:CONFIG_RELEASE>
   )
   if(MSVC)
-    # UTF-8 sources, a correct __cplusplus and the standard conforming preprocessor
+    # UTF-8 sources, a correct __cplusplus and the standard conforming preprocessor (clang-cl's
+    # always conforms and warns that /Zc:preprocessor is unused, so only MSVC itself is given it)
     target_compile_options(${TARGET} PRIVATE
       $<$<COMPILE_LANGUAGE:C,CXX>:/utf-8>
-      "$<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus;/Zc:preprocessor;/permissive->"
+      "$<$<COMPILE_LANGUAGE:CXX>:/Zc:__cplusplus;/permissive->"
+      "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:preprocessor>"
       # C4251/C4275: exported classes have STL members and bases. Dahlia and its applications use
       # the same compiler and runtime, so this is safe.
       "$<$<COMPILE_LANGUAGE:CXX>:/wd4251;/wd4275>"

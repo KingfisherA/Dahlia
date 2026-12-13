@@ -58,3 +58,7 @@ set(MSDFGEN_INSTALL OFF CACHE BOOL "" FORCE)
 # Match the shared MSVC runtime the rest of Dahlia uses
 set(MSDFGEN_DYNAMIC_RUNTIME ON CACHE BOOL "" FORCE)
 add_subdirectory(msdfgen EXCLUDE_FROM_ALL)
+# Its image writers use fopen, which the Windows CRT deprecates in favour of fopen_s
+if(WIN32)
+  target_compile_definitions(msdfgen-core PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()

@@ -9,14 +9,14 @@ LTS, **ARM64** (aarch64), in a VMware Fusion VM on a MacBook Pro.
 |---|---|
 | Compiler | **Clang 21.1** (Ubuntu's `clang`) with libstdc++, and `lld` for ThinLTO in Release. Clang is enforced: see [Clang only](#clang-only) |
 | Generator | Ninja 1.13, CMake 4.2 |
-| Libraries | Ubuntu packages, found by CMake's config files or find modules (no vcpkg, no changes to `CMakeLists.txt`): Boost.Filesystem 1.90, GLFW 3.4, GLM, GLEW 2.2, FreeType 2.14 |
+| Libraries | Ubuntu packages, found by CMake's config files or find modules (no vcpkg, no changes to `CMakeLists.txt`): Boost.Filesystem 1.90, GLFW 3.4, GLM, FreeType 2.14. GLAD (OpenGL loader) is vendored |
 | Vulkan | `libvulkan-dev` (loader and headers), `glslc` (shader compiler), `vulkan-validationlayers` |
 | Software rendering | Mesa 26.2 from Ubuntu: llvmpipe (OpenGL) and lavapipe (Vulkan, `mesa-vulkan-drivers`) |
 | Submodules | ImGui, SPIRV-Cross and msdfgen. `Libraries/vcpkg` is not needed on Linux |
 
 ```sh
 sudo apt install cmake ninja-build clang lld pkg-config glslc \
-  libboost-filesystem-dev libglfw3-dev libglm-dev libglew-dev libfreetype-dev \
+  libboost-filesystem-dev libglfw3-dev libglm-dev libfreetype-dev \
   libvulkan-dev mesa-vulkan-drivers vulkan-tools vulkan-validationlayers mesa-utils
 git submodule update --init Libraries/ImGui Libraries/SPIRV-Cross Libraries/msdfgen
 ```
@@ -64,7 +64,7 @@ dahlia_compile_shaders(MyApp SOURCES shaders/Foo.comp)   # optional, needs glslc
 Unlike Windows, nothing has to be copied next to the executable. CMake puts `<prefix>/lib` in the
 executable's build-tree `RUNPATH`, so it finds `libDahlia.so`. If you install the application
 somewhere else, set its `INSTALL_RPATH` or use `LD_LIBRARY_PATH`. `libDahlia.so` only depends on
-system libraries (Boost, GLFW, GLEW, FreeType, the Vulkan loader, GLVND's `libOpenGL`/`libGLX`).
+system libraries (Boost, GLFW, FreeType, the Vulkan loader). OpenGL is loaded at runtime through GLFW.
 
 ## Clang only
 
@@ -99,18 +99,11 @@ Space Visualiser has the same changes (see its `UbuntuPort.md`).
 
 ## Source fixes
 
-- **`OpenGLContext.cpp`: accept `GLEW_ERROR_NO_GLX_DISPLAY`.**
-  - The problem: on a Wayland session GLFW uses its native Wayland backend, so the GL context is
-    EGL. Ubuntu's GLEW is a GLX build. `glewInit()` loads every core GL function and then fails in
-    its extra GLX-extension step, because there is no GLX display. GLEW 2.2 has no message for
-    that error code, so Dahlia used to report `[DH::OpenGLContext] Unknown error`. The device
-    limits were then never read, so `4x multisampling is not supported (the most is 1x)` followed.
-  - Why ignoring it is safe: GLVND dispatches the loaded functions to the current context whether
-    it is EGL or GLX, and Dahlia uses no GLX extensions.
-  - The check is behind `#ifdef GLEW_ERROR_NO_GLX_DISPLAY`, so other platforms are unaffected.
-  - Alternatives that were not needed: forcing GLFW onto X11 with
-    `glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11)`, or using an EGL build of GLEW. Both
-    Wayland (EGL) and X11/XWayland (GLX) are verified below.
+- **OpenGL loading on Wayland (EGL).** On a Wayland session GLFW uses its native Wayland backend,
+  so the GL context is EGL. Ubuntu's GLEW was a GLX build, so `glewInit()` failed there with
+  `GLEW_ERROR_NO_GLX_DISPLAY` and Dahlia needed a workaround. Dahlia now uses the vendored GLAD loader
+  (`Libraries/glad`), which loads through `glfwGetProcAddress`, so EGL and GLX work the same and the
+  workaround is gone.
   - To run on X11 in a Wayland session, set `XDG_SESSION_TYPE=x11` **and** unset
     `WAYLAND_DISPLAY`. With only `WAYLAND_DISPLAY` unset, GLFW 3.4 still connects to Wayland's
     default socket (`wayland-0`). This was missed at first: the "X11" runs then were really
@@ -187,8 +180,8 @@ sudo apt install ./build-release/libdahlia_0.1.0-1_arm64.deb ./build-release/lib
 - **Versioned library:** on Linux `libDahlia` now has `VERSION 0.1.0` and `SOVERSION 0.1`, so
   applications record `libDahlia.so.0.1`. The minor version is in the SONAME because 0.x minor
   versions may break compatibility (`SameMinorVersion` in the CMake package).
-- **Dependencies:** `dpkg-shlibdeps` works them out from the binaries (GLFW, GLEW, FreeType,
-  Boost, Vulkan loader, GL). Binaries are stripped, and the maintainer field is `DH_PACKAGE_MAINTAINER`
+- **Dependencies:** `dpkg-shlibdeps` works them out from the binaries (GLFW, FreeType,
+  Boost, Vulkan loader). Binaries are stripped, and the maintainer field is `DH_PACKAGE_MAINTAINER`
   (default `Kingfishera`).
 - **Space Visualiser and SCESS:** both packages depend on `libdahlia (>= 0.1.0), libdahlia (<< 0.2~)`.
 

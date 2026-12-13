@@ -77,8 +77,10 @@ target_include_directories(Dahlia
     $<INSTALL_INTERFACE:include>
     $<INSTALL_INTERFACE:include/ImGui>
   PRIVATE
-    ${GLEW_INCLUDE_DIRS}
+    # OpenGL 4.1 core loader (generated, see Libraries/glad/README.md)
+    ${PROJECT_SOURCE_DIR}/Libraries/glad/include
 )
+target_sources(Dahlia PRIVATE ${PROJECT_SOURCE_DIR}/Libraries/glad/src/gl.c)
 target_compile_definitions(Dahlia
   PUBLIC GLM_ENABLE_EXPERIMENTAL
   PRIVATE DH_BUILD
@@ -95,8 +97,6 @@ target_link_libraries(Dahlia
     DahliaTools
     ImGui
     glfw
-    OpenGL::GL
-    $<IF:$<TARGET_EXISTS:GLEW::glew_s>,GLEW::glew_s,GLEW::GLEW>
     Freetype::Freetype
     msdfgen::msdfgen-core
     spirv-cross-glsl

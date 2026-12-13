@@ -14,7 +14,7 @@
 # Package from a Release build: a Debug build packages libDahliad.so, which Release builds of
 # applications don't link against.
 #
-# The library dependencies (GLFW, GLEW, FreeType, Boost, Vulkan...) are worked out from the binaries
+# The library dependencies (GLFW, FreeType, Boost, Vulkan...) are worked out from the binaries
 # by dpkg-shlibdeps. libdahlia also gets a shlibs file, so applications packaged on a machine with
 # libdahlia installed depend on it automatically.
 

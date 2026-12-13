@@ -1,9 +1,9 @@
 #pragma once
 
 // Conversions from the common graphics vocabulary to OpenGL 4.1 enums. Include only from
-// OpenGL backend .cpp files (requires GL/glew.h).
+// OpenGL backend .cpp files (requires glad/gl.h).
 
-#include <GL/glew.h>
+#include <glad/gl.h>
 
 #include "Dahlia/Graphics/GraphicsTypes.h"
 

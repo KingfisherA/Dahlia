@@ -23,6 +23,14 @@ if(DH_ENABLE_LTO)
   endif()
 endif()
 
+# -mcpu/-march=native describe the building machine, which is not the target when cross-compiling
+# (cmake.sh --arch x64 on an ARM64 machine)
+if(DH_NATIVE_CPU AND NOT CMAKE_SYSTEM_PROCESSOR STREQUAL CMAKE_HOST_SYSTEM_PROCESSOR)
+  message(WARNING "Dahlia: DH_NATIVE_CPU is ignored when building for ${CMAKE_SYSTEM_PROCESSOR} on "
+                  "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+  set(DH_NATIVE_CPU OFF)
+endif()
+
 # arm64 compilers take -mcpu=native, x86 ones -march=native
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$" OR CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
   set(DH_NATIVE_CPU_FLAG -mcpu=native)

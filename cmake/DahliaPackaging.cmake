@@ -44,6 +44,13 @@ if(TARGET DahliaInfo)
 endif()
 
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+# The target's Debian architecture, rather than the building machine's (dpkg --print-architecture),
+# so a cross build (cmake.sh --arch x64 on ARM64) makes amd64 packages
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+  set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE amd64)
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+  set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE arm64)
+endif()
 set(CPACK_DEBIAN_PACKAGE_RELEASE 1)
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${DH_PACKAGE_MAINTAINER}")
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)

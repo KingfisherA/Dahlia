@@ -24,8 +24,8 @@ git submodule update --init Libraries/ImGui Libraries/SPIRV-Cross Libraries/msdf
 ## Building and installing
 
 Use `./cmake.sh`, the wrapper macOS already used, which now tells macOS from Linux. Plain
-`cmake` works as well, and `Scripts/Configure_LinuxX64.sh [Debug|Release]` still configures
-`./build` with Clang (despite its name, it works on ARM64 too).
+`cmake` works as well. `Scripts/Configure_LinuxX64.sh [Debug|Release]` now configures an x64 build
+in `./build-x64` (see [x64 builds](#x64-builds)).
 
 ```sh
 ./cmake.sh -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug   # or Release
@@ -190,6 +190,57 @@ Checked: the three packages were unpacked into a scratch root. DahliaInfo linked
 `/usr` found Dahlia from `libdahlia-dev` and built. Installing them with `apt` was not tried here
 (no root access).
 
+## x64 builds
+
+`./cmake.sh --arch x64` builds for x64, as `./cmake.ps1 -Arch x64` does on Windows. It was added
+in December 2026 and tested by cross-compiling on the same ARM64 VM.
+
+- **Toolchain:** `cmake/toolchains/linux-x64-clang.cmake`:
+  - Ubuntu's clang with `--target=x86_64-linux-gnu`, linked with lld. The system `ld` and `strip`
+    only handle ARM64; `llvm-strip`/`llvm-objcopy` are used instead.
+  - `-march=x86-64-v3` for every target: AVX2, FMA and BMI2 (Haswell, Zen and later). This is the
+    same baseline as Windows' `/arch:AVX2`.
+  - `CMAKE_LIBRARY_ARCHITECTURE x86_64-linux-gnu`, so CMake finds the amd64 multiarch packages
+    (Boost, GLFW, FreeType and the Vulkan loader in `/usr/lib/x86_64-linux-gnu`). There is no
+    sysroot. `glslc` stays the host's.
+  - On an x64 machine it is a native build with the AVX2 flags.
+- **`cmake.sh`** (Linux):
+  - It takes `--arch arm64|x64` out of the arguments. Without it, the architecture is the one the
+    build folder was configured for (`CMakeFiles/<version>/CMakeSystem.cmake`), otherwise the
+    machine's.
+  - For an x64 configure it adds the toolchain file and `-DCMAKE_INSTALL_PREFIX=./install-x64`
+    unless they were given.
+  - `--arch arm64` on an x64 machine, an unknown architecture, and `--arch x64` on macOS are
+    errors. The script still runs under `dash`.
+- **CMake:**
+  - `DahliaPackaging.cmake` sets the Debian architecture from `CMAKE_SYSTEM_PROCESSOR`, so a cross
+    build makes `_amd64.deb` packages. `dpkg-shlibdeps` resolves the amd64 libraries' packages as
+    it is.
+  - `DH_NATIVE_CPU` is ignored, with a warning, when the target processor isn't the host's.
+- **Packages:** amd64 `libc6-dev`, `libstdc++-15-dev`, `libgcc-15-dev`, `libboost-filesystem-dev`,
+  `libglfw3-dev`, `libfreetype-dev` and `libvulkan-dev`. To run the programs: `qemu-user-binfmt`,
+  `libgl1-mesa-dri` and `mesa-vulkan-drivers` (all amd64). The commands are in `README.md`.
+
+Verified on the ARM64 VM:
+
+- Debug and Release (ThinLTO) x64 builds: 167 steps, no warnings. The binaries are x86-64 ELF.
+  Release `libDahlia.so` has about 9,500 instructions using `ymm` registers.
+- `DahliaInfo` (x64, under qemu, Wayland):
+  - `--opengl`: llvmpipe, OpenGL 4.6. VMware's SVGA3D driver can't be used through qemu.
+  - `--vulkan`: lavapipe; all 3 compute self-tests PASS.
+  - The captures are identical to the ARM64 build's (no byte differs by more than 8/255).
+- The packaged (stripped) Release `DahliaInfo` and `libDahlia.so.0.1` ran the Vulkan self-tests.
+- `package` makes `libdahlia`, `libdahlia-dev` and `dahlia-info` `_0.1.0-1_amd64.deb`, with
+  dependencies on the amd64 libraries (GLFW, FreeType, Boost, Vulkan loader, libc, libstdc++).
+- A test application built against `./install-x64` with the toolchain file built and ran in Debug
+  and Release.
+- `--build`, `--install` and reconfigures picked up the architecture from the folder. The ARM64
+  `./build` reconfigured and built unchanged.
+
+Not done: a native build on an x64 machine (the same toolchain and flags), and loading the
+validation layer under qemu. That needs `vulkan-validationlayers:amd64`, which was not installed,
+so the x64 runs printed loader messages about missing ARM64 ICDs and the layer and carried on.
+
 ## Known issues / follow-ups
 
 - **`GraphicsApp::mViewportName` defaults to empty** while `mRenderViewport` defaults to `true`.
@@ -200,9 +251,7 @@ Checked: the three packages were unpacked into a scratch root. DahliaInfo linked
   is exported, including the statically linked ImGui, SPIRV-Cross and msdfgen. Building with
   `-fvisibility=hidden` and a `__attribute__((visibility("default")))` `DH_API` would match the
   Windows export list and shrink the symbol table.
-- `Scripts/Configure_LinuxX64.sh` is named for x64 but is architecture-neutral; `cmake.sh` makes it
-  unnecessary.
 - Running `DahliaInfo` from the repo root rewrites the tracked `imgui.ini`.
-- Not verified: an x86-64 Linux build (nothing here is ARM-specific), and macOS/Windows rebuilds
-  after the two small source fixes (both are platform-neutral).
+- Not verified: macOS/Windows rebuilds after the two small source fixes (both are
+  platform-neutral). x64 Linux was only cross-compiled (see [x64 builds](#x64-builds)).
 - Nothing has been committed yet.

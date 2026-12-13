@@ -161,6 +161,20 @@ sudo apt install cmake ninja-build clang lld pkg-config glslc \
 `lld` is needed for ThinLTO in Release builds. `vulkan-tools` (`vulkaninfo`),
 `vulkan-validationlayers` and `mesa-utils` (`glxinfo`/`eglinfo`) are optional. See `UbuntuPort.md`.
 
+To also build for x64 (AVX2) on an ARM64 machine, add the amd64 packages through multiarch. Clang
+cross-compiles with them, and `qemu-user-binfmt` runs the x64 programs:
+
+```sh
+sudo dpkg --add-architecture amd64 && sudo apt update
+sudo apt install llvm libc6-dev:amd64 libstdc++-15-dev:amd64 libgcc-15-dev:amd64 \
+  libboost-filesystem-dev:amd64 libglfw3-dev:amd64 libfreetype-dev:amd64 libvulkan-dev:amd64
+sudo apt install qemu-user-binfmt libgl1-mesa-dri:amd64 mesa-vulkan-drivers:amd64   # to run them
+```
+
+`llvm` provides `llvm-strip`, which strips the x64 Debian packages. The libstdc++/libgcc version must
+be the one clang uses (`clang -v` shows the selected GCC installation). On an x64 machine the usual
+packages are enough.
+
 On Windows (ARM64 and x64) you need Visual Studio 2022 or newer with the *MSVC ARM64 build tools*
 and/or the *MSVC x64/x86 build tools*, the *C++ Clang Compiler for Windows* component, CMake 3.24+
 and git. Dahlia and its libraries are compiled with clang-cl (the `arm64-windows-clangcl` and
@@ -261,6 +275,22 @@ also gets clang on Linux: `CMakeLists.txt` selects it unless a compiler is given
 
 A build directory configured with another compiler has to be deleted first.
 
+`--arch x64` builds for x64 (AVX2: `-march=x86-64-v3`, the same baseline as Windows' `/arch:AVX2`)
+and installs to `./install-x64`. It uses `cmake/toolchains/linux-x64-clang.cmake`. On an ARM64
+machine the native clang cross-compiles, links with lld against the amd64 multiarch libraries (see
+[Requirements](#requirements)), and the x64 programs run under qemu. `--build`, `--install` and later
+configures read the architecture from the build folder. Without `--arch` the build is for this
+machine's architecture, as before.
+
+```sh
+./cmake.sh --arch x64 -S . -B build-x64 -G Ninja -DCMAKE_BUILD_TYPE=Release
+./cmake.sh --build build-x64
+./cmake.sh --install build-x64                              # to ./install-x64
+```
+
+An application built against `./install-x64` uses the same toolchain file:
+`-DCMAKE_TOOLCHAIN_FILE=<Dahlia>/cmake/toolchains/linux-x64-clang.cmake -DCMAKE_PREFIX_PATH=<Dahlia>/install-x64`.
+
 GLFW runs natively on Wayland (EGL) or on X11 (GLX). To use X11 in a Wayland session, set
 `XDG_SESSION_TYPE=x11` and unset `WAYLAND_DISPLAY` (unsetting `WAYLAND_DISPLAY` alone is not enough). Mesa's software renderers need no build
 option: `mesa-vulkan-drivers` provides lavapipe, which the Vulkan loader finds on its own (and is
@@ -307,6 +337,9 @@ cmake --build build-release --target package
 sudo apt install ./build-release/libdahlia_*.deb ./build-release/libdahlia-dev_*.deb
 ```
 
+The packages' architecture is the build's target, so an x64 build (`./cmake.sh --arch x64 -B
+build-x64-release -DCMAKE_BUILD_TYPE=Release`) makes `_amd64.deb` packages, even on ARM64.
+
 | Package         | Contents                                                                 |
 |-----------------|--------------------------------------------------------------------------|
 | `libdahlia`     | `/usr/lib/libDahlia.so.0.1`, needed to run applications                  |
@@ -328,7 +361,7 @@ the packages' maintainer field.
 | `DH_USE_MESA`       | `OFF`                           | Windows: run DahliaInfo's OpenGL on Mesa llvmpipe |
 | `DH_MESA_DIR`       | `C:\Mesa\<arch>` (from cmake.ps1) | Windows: Mesa installation        |
 | `DH_ENABLE_LTO`     | `ON`                            | Link time optimisation in Release builds (within each library; not across libDahlia's boundary) |
-| `DH_NATIVE_CPU`     | `OFF`                           | Release builds use every instruction of this machine's CPU (`-mcpu=native`, e.g. `apple-m4` rather than the default `apple-m1`). The binaries may not run on older CPUs |
+| `DH_NATIVE_CPU`     | `OFF`                           | Release builds use every instruction of this machine's CPU (`-mcpu=native`, e.g. `apple-m4` rather than the default `apple-m1`). The binaries may not run on older CPUs. Ignored when cross-compiling |
 
 For example: `cmake -S . -B build -DDH_ENABLE_VULKAN=OFF`.
 
@@ -403,6 +436,8 @@ Shaders/                Engine shaders (Vulkan GLSL, compiled to SPIR-V at build
 Libraries/              Git submodules (ImGui, SPIRV-Cross, msdfgen, vcpkg) and their build script
 Icons/                  Dahlia icon (SVG source and generated .icns)
 Scripts/                Configure and helper scripts (Install-VulkanSDK.ps1, Install-Mesa.ps1 for Windows)
-cmake.ps1               Windows CMake wrapper (VS ARM64 environment, vcpkg, Vulkan SDK)
+cmake.ps1               Windows CMake wrapper (VS environment, vcpkg, Vulkan SDK)
+cmake.sh                macOS and Linux CMake wrapper (clang; --arch x64 on Linux)
+cmake/toolchains/       Linux x64 (AVX2) clang toolchain
 vcpkg.json              Windows dependencies (vcpkg manifest)
 ```

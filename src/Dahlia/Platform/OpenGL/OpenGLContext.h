@@ -29,6 +29,8 @@ namespace DH
         [[nodiscard]] const GPULimits& GetLimits() const override { return mLimits; }
 
         void WaitIdle() override;
+        // Timestamp queries are core since OpenGL 3.3
+        [[nodiscard]] bool SupportsGPUTiming() const override { return !mHeadless; }
         // OpenGL 4.1 has no compute: always throws
         void SubmitCompute(const std::function<void(CommandList&)>& record) override;
 

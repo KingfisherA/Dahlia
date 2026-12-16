@@ -611,6 +611,17 @@ namespace DH
         return mDeviceProperties.deviceName;
     }
 
+    bool VulkanGPUContext::SupportsGPUTiming() const
+    {
+        if (mHeadless || mPhysicalDevice == VK_NULL_HANDLE || mDeviceProperties.limits.timestampPeriod <= 0.0f)
+            return false;
+        uint32_t count = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(mPhysicalDevice, &count, nullptr);
+        std::vector<VkQueueFamilyProperties> families(count);
+        vkGetPhysicalDeviceQueueFamilyProperties(mPhysicalDevice, &count, families.data());
+        return mQueueFamily < count && families[mQueueFamily].timestampValidBits > 0;
+    }
+
     bool VulkanGPUContext::IsSoftwareRenderer()
     {
         return mDeviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ||

@@ -104,6 +104,7 @@ namespace DH {
 
                 RenderPassDesc displayPass;
                 displayPass.clearColour = {0.0f, 0.0f, 0.0f, 1.0f};
+                cmd->BeginTimer("Interface");
                 cmd->BeginRenderPass(displayPass);
 
                 m_ImGuiLayer->Begin(*cmd);
@@ -118,6 +119,7 @@ namespace DH {
                 m_ImGuiLayer->End(*cmd);
 
                 cmd->EndRenderPass();
+                cmd->EndTimer();
                 mWindow->EndFrame();
             }
 

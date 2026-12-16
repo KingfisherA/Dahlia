@@ -52,6 +52,15 @@ namespace DH
         virtual void BeginRenderPass(const RenderPassDesc& desc) = 0;
         virtual void EndRenderPass() = 0;
 
+        // Times the GPU's work on the commands between them while GPU timing is on (see
+        // GPUContext::SetGPUTimingEnabled), as one region named `name` (copied). Outside render passes,
+        // and not nested.
+        // Metal times whole render passes and compute encoders (its GPUs sample only at their
+        // boundaries), so put the region's passes inside it; each is counted from when the last
+        // ended, as Apple GPUs overlap a pass with those before it. Does nothing where timing is off.
+        virtual void BeginTimer(const char* name) { (void)name; }
+        virtual void EndTimer() {}
+
         // {x, y, width, height} in pixels, origin at the top left of the target
         virtual void SetViewport(const glm::vec4& viewport) = 0;
         virtual void SetScissor(const glm::ivec4& scissor) = 0;

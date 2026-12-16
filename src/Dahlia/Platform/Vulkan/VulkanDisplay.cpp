@@ -151,6 +151,7 @@ namespace DH
         DH_VK_CHECK(vkBeginCommandBuffer(cmd, &beginInfo), "vkBeginCommandBuffer");
 
         mCommandList->Begin(cmd);
+        mCommandList->BeginTiming(mFrame);
         mFrameActive = true;
         return mCommandList.get();
     }
@@ -163,6 +164,8 @@ namespace DH
 
         auto* ctx = GPUContext::Get<VulkanGPUContext>();
         VkCommandBuffer cmd = mCommandBuffers[mFrame];
+        mCommandList->End();
+        mCommandList->EndTiming();
 
         VkImageLayout& layout = mSwapChain->ImageLayout(mImageIndex);
         VK::TransitionImage(cmd,

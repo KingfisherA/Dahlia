@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -8,6 +9,7 @@
 #include "Dahlia/Platform/Vulkan/VulkanCommandList.h"
 #include "Dahlia/Platform/Vulkan/VulkanCommon.h"
 #include "Dahlia/Platform/Vulkan/VulkanComputePipeline.h"
+#include "Dahlia/Platform/Vulkan/VulkanContext.h"
 #include "Dahlia/Platform/Vulkan/VulkanDisplay.h"
 #include "Dahlia/Platform/Vulkan/VulkanFramebuffer.h"
 #include "Dahlia/Platform/Vulkan/VulkanGraphicsPipeline.h"
@@ -56,6 +58,103 @@ namespace DH
     {
         if (mInPass)
             throw std::logic_error("Command list ended inside a render pass (missing EndRenderPass)");
+    }
+
+    VulkanCommandList::~VulkanCommandList()
+    {
+        if (!GPUContext::Exists())
+            return;
+        VkDevice device = GPUContext::Get<VulkanGPUContext>()->GetDevice();
+        for (TimerFrame& frame : mTimerFrames)
+            if (frame.pool != VK_NULL_HANDLE)
+                vkDestroyQueryPool(device, frame.pool, nullptr);
+    }
+
+    void VulkanCommandList::BeginTiming(uint32_t frameIndex)
+    {
+        mTiming = nullptr;
+        mOpenQuery = -1;
+        if (frameIndex >= mTimerFrames.size())
+            return;
+        auto* ctx = GPUContext::Get<VulkanGPUContext>();
+        VkDevice device = ctx->GetDevice();
+        TimerFrame& frame = mTimerFrames[frameIndex];
+
+        // This frame in flight's last results: its fence has been waited on, so they are ready
+        if (frame.pending)
+        {
+            frame.pending = false;
+            std::vector<uint64_t> values(frame.queries, 0);
+            if (vkGetQueryPoolResults(device, frame.pool, 0, frame.queries, values.size() * sizeof(uint64_t),
+                                      values.data(), sizeof(uint64_t), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
+            {
+                const double nanoseconds = ctx->GetTimestampPeriod();
+                auto Milliseconds = [&](uint32_t start)
+                {
+                    return values[start + 1] >= values[start] ? (double)(values[start + 1] - values[start]) * nanoseconds / 1e6
+                                                              : std::nan("");
+                };
+                GPUTimings timings;
+                timings.frameMilliseconds = Milliseconds(0);
+                for (size_t i = 0; i < frame.names.size(); i++)
+                    timings.regions.emplace_back(frame.names[i], Milliseconds(2 + 2 * (uint32_t)i));
+                ctx->PublishGPUTimings(std::move(timings));
+            }
+        }
+
+        if (mDisplay == nullptr || !ctx->IsGPUTimingEnabled())
+            return;
+        if (frame.pool == VK_NULL_HANDLE)
+        {
+            VkQueryPoolCreateInfo info{};
+            info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+            info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+            info.queryCount = TIMER_QUERIES;
+            if (vkCreateQueryPool(device, &info, nullptr, &frame.pool) != VK_SUCCESS)
+            {
+                frame.pool = VK_NULL_HANDLE;
+                return;
+            }
+        }
+        vkCmdResetQueryPool(mCmd, frame.pool, 0, TIMER_QUERIES);
+        vkCmdWriteTimestamp(mCmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, frame.pool, 0);
+        frame.names.clear();
+        frame.queries = 2;
+        mTiming = &frame;
+    }
+
+    void VulkanCommandList::EndTiming()
+    {
+        if (mTiming == nullptr)
+            return;
+        EndTimer();
+        vkCmdWriteTimestamp(mCmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, mTiming->pool, 1);
+        mTiming->pending = true;
+        mTiming = nullptr;
+    }
+
+    void VulkanCommandList::BeginTimer(const char* name)
+    {
+        AssertOutsidePass("BeginTimer");
+        if (mTiming == nullptr)
+            return;
+        if (mOpenQuery >= 0)
+            throw std::logic_error("BeginTimer called inside another timer region");
+        if (mTiming->queries + 2 > TIMER_QUERIES)
+            return;
+        mOpenQuery = (int)mTiming->queries;
+        mTiming->queries += 2;
+        mTiming->names.emplace_back(name != nullptr ? name : "");
+        vkCmdWriteTimestamp(mCmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, mTiming->pool, (uint32_t)mOpenQuery);
+    }
+
+    void VulkanCommandList::EndTimer()
+    {
+        AssertOutsidePass("EndTimer");
+        if (mTiming == nullptr || mOpenQuery < 0)
+            return;
+        vkCmdWriteTimestamp(mCmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, mTiming->pool, (uint32_t)mOpenQuery + 1);
+        mOpenQuery = -1;
     }
 
     void VulkanCommandList::AssertInPass(const char* command) const

@@ -48,11 +48,13 @@ namespace DH
         if (size.x == 0 || size.y == 0)
             return nullptr; // Minimised
 
+        mCommandList->BeginTiming();
         return mCommandList.get();
     }
 
     void OpenGLDisplay::EndFrame()
     {
+        mCommandList->EndTiming();
         glfwSwapBuffers(mWindow);
     }
 

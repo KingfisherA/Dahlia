@@ -41,6 +41,7 @@ namespace DH
 
         // Waits for the most recently committed command buffer (and so all earlier ones)
         void WaitIdle() override;
+        [[nodiscard]] bool SupportsGPUTiming() const override;
         void SubmitCompute(const std::function<void(CommandList&)>& record) override;
 
         std::string GetVersionStr() override;

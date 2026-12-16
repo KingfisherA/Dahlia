@@ -52,6 +52,9 @@ namespace DH
         [[nodiscard]] uint32_t GetApiVersion() const { return mApiVersion; }
         [[nodiscard]] VkInstance GetInstance() const { return mInstance; }
         [[nodiscard]] VkPhysicalDevice GetPhysicalDevice() const { return mPhysicalDevice; }
+        // Nanoseconds per timestamp tick
+        [[nodiscard]] double GetTimestampPeriod() const { return mDeviceProperties.limits.timestampPeriod; }
+        [[nodiscard]] bool SupportsGPUTiming() const override;
         [[nodiscard]] VkDevice GetDevice() const { return mDevice; }
         [[nodiscard]] uint32_t GetGraphicsQueueFamily() const { return mQueueFamily; }
         [[nodiscard]] VkQueue GetGraphicsQueue() const { return mQueue; }

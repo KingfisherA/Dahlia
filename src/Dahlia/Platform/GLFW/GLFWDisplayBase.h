@@ -29,6 +29,8 @@ namespace DH {
         [[nodiscard]] Dimension2D GetMonitorPixelSize() const override;
         [[nodiscard]] Dimension2D GetMaxWindowedFramebufferSize() const override;
         void SetFramebufferSize(Dimension2D pixels) override;
+        [[nodiscard]] double GetRefreshRate() const override;
+        [[nodiscard]] bool GetVSync() const override { return mVSync; }
 
         void BindEventCallback(const EventCallbackFnc &callback) override {
             mEventCallback = callback;
@@ -49,6 +51,8 @@ namespace DH {
         [[nodiscard]] GLFWmonitor *GetCurrentMonitor() const;
         // Back buffer pixels per window (screen coordinate) unit, each way
         [[nodiscard]] glm::vec2 GetFramebufferRatio() const;
+
+        bool mVSync = true;
 
         static void OnWindowResize(GLFWwindow *window, int width, int height);
         static void OnWindowClose(GLFWwindow *window);

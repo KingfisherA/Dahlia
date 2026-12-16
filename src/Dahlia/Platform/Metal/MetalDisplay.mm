@@ -50,6 +50,12 @@ namespace DH
         GLFWDisplayBase::Show();
     }
 
+    void MetalDisplay::SetVSync(const bool enabled)
+    {
+        mVSync = enabled;
+        ((__bridge CAMetalLayer*)mLayer).displaySyncEnabled = enabled ? YES : NO;
+    }
+
     MetalDisplay::~MetalDisplay()
     {
         GPUContext::Get<MetalGPUContext>()->WaitIdle();

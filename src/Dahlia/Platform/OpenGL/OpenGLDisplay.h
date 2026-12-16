@@ -20,6 +20,8 @@ namespace DH
 
         [[nodiscard]] RenderTargetLayout GetRenderTargetLayout() const override;
 
+        void SetVSync(bool enabled) override;
+
       private:
         uRef<OpenGLCommandList> mCommandList;
     };

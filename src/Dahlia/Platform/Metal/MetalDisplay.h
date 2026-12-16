@@ -51,6 +51,8 @@ namespace DH
 
         [[nodiscard]] CA::MetalLayer* GetMetalLayer() const { return mLayer; }
 
+        void SetVSync(bool enabled) override;
+
       private:
         CA::MetalLayer* mLayer = nullptr;
         sRef<MetalTexture2D> mDepth;

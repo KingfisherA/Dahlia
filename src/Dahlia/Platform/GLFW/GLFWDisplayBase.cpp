@@ -268,6 +268,18 @@ namespace DH
     }
 
     //
+    double GLFWDisplayBase::GetRefreshRate() const
+    {
+#ifdef __APPLE__
+        if (const double rate = Cocoa::GetMaximumFramesPerSecond(mWindow); rate > 0.0)
+            return rate;
+#endif
+        GLFWmonitor* monitor = GetCurrentMonitor();
+        const GLFWvidmode* mode = monitor != nullptr ? glfwGetVideoMode(monitor) : nullptr;
+        return mode != nullptr && mode->refreshRate > 0 ? (double)mode->refreshRate : 60.0;
+    }
+
+    //
     glm::vec2 GLFWDisplayBase::GetFramebufferRatio() const
     {
         int width = 0, height = 0, pixelWidth = 0, pixelHeight = 0;

@@ -84,6 +84,19 @@ namespace DH
         info.preTransform = caps.currentTransform;
         info.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
         info.presentMode = VK_PRESENT_MODE_FIFO_KHR; // V-sync, always available
+        if (!mVSync)
+        {
+            uint32_t modeCount = 0;
+            vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, mSurface, &modeCount, nullptr);
+            std::vector<VkPresentModeKHR> modes(modeCount);
+            vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, mSurface, &modeCount, modes.data());
+            for (const VkPresentModeKHR mode : { VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_IMMEDIATE_KHR })
+                if (std::find(modes.begin(), modes.end(), mode) != modes.end())
+                {
+                    info.presentMode = mode;
+                    break;
+                }
+        }
         info.clipped = VK_TRUE;
         info.oldSwapchain = oldSwapChain;
 

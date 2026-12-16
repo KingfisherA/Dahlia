@@ -27,4 +27,11 @@ namespace DH::Cocoa
                                            NSWindowCollectionBehaviorFullScreenPrimary];
         [cocoaWindow toggleFullScreen:nil];
     }
+
+    double GetMaximumFramesPerSecond(GLFWwindow* window)
+    {
+        NSWindow* cocoaWindow = glfwGetCocoaWindow(window);
+        NSScreen* screen = cocoaWindow != nil && cocoaWindow.screen != nil ? cocoaWindow.screen : [NSScreen mainScreen];
+        return screen != nil ? (double)screen.maximumFramesPerSecond : 0.0;
+    }
 }

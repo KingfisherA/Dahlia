@@ -10,4 +10,6 @@ namespace DH::Cocoa
     // Puts the window into macOS's fullscreen, or takes it out, as its green button does (animated:
     // IsFullscreen changes once the transition starts)
     void SetFullscreen(GLFWwindow* window, bool fullscreen);
+    // The highest refresh rate of the screen the window is on (120 on a ProMotion display), or 0
+    double GetMaximumFramesPerSecond(GLFWwindow* window);
 }

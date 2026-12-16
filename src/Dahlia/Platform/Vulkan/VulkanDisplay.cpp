@@ -98,6 +98,15 @@ namespace DH
         mRenderFinished.clear();
     }
 
+    void VulkanDisplay::SetVSync(const bool enabled)
+    {
+        if (enabled == mVSync)
+            return;
+        mVSync = enabled;
+        mSwapChain->SetVSync(enabled);
+        RecreateSwapChain();
+    }
+
     void VulkanDisplay::RecreateSwapChain()
     {
         const Dimension2D size = GetFramebufferSize();

@@ -23,6 +23,9 @@ namespace DH
 
         // Waits for the device to go idle first
         void Recreate(VkExtent2D desiredExtent);
+        // V-sync (FIFO), or MAILBOX when the surface offers it (IMMEDIATE otherwise). Takes effect
+        // at the next Recreate.
+        void SetVSync(bool enabled) { mVSync = enabled; }
 
         [[nodiscard]] VkSwapchainKHR GetSwapChain() const { return mSwapChain; }
         [[nodiscard]] VkFormat GetImageFormat() const { return mImageFormat; }
@@ -46,6 +49,7 @@ namespace DH
         VkFormat mImageFormat = VK_FORMAT_UNDEFINED;
         VkExtent2D mExtent{};
         uint32_t mMinImageCount = 2;
+        bool mVSync = true;
 
         std::vector<VkImage> mImages;
         std::vector<VkImageView> mViews;

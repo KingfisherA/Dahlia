@@ -30,7 +30,13 @@ namespace DH
 
         void WaitIdle() override;
         // Timestamp queries are core since OpenGL 3.3
-        [[nodiscard]] bool SupportsGPUTiming() const override { return !mHeadless; }
+        [[nodiscard]] bool SupportsGPUTiming() const override { return !mHeadless && !mTimestampsBroken; }
+        // Some drivers (macOS's OpenGL on Apple GPUs) take timestamp queries but give zeros
+        void SetTimestampsBroken()
+        {
+            mTimestampsBroken = true;
+            SetGPUTimingEnabled(false);
+        }
         // OpenGL 4.1 has no compute: always throws
         void SubmitCompute(const std::function<void(CommandList&)>& record) override;
 
@@ -51,6 +57,7 @@ namespace DH
         uint32_t mMajorVersion, mMinorVersion;
         GPULimits mLimits;
         GLuint mPushConstantBuffer = 0;
+        bool mTimestampsBroken = false;
     };
 
     // Drains glGetError and reports each error with `where`. Compiled out in release builds.

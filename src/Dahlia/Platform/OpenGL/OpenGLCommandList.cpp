@@ -54,6 +54,11 @@ namespace DH
             std::vector<GLuint64> values(frame.used, 0);
             for (uint32_t i = 0; i < frame.used; i++)
                 glGetQueryObjectui64v(frame.queries[i], GL_QUERY_RESULT, &values[i]);
+            if (values[0] == 0 && values[1] == 0)
+            {
+                ctx->SetTimestampsBroken();
+                return;
+            }
             auto Milliseconds = [&](uint32_t start)
             {
                 return values[start + 1] >= values[start] ? (double)(values[start + 1] - values[start]) / 1e6 : std::nan("");

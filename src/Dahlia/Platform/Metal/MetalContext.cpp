@@ -67,6 +67,12 @@ namespace DH
         mFrameCompleted.wait(lock, [&] { return mCompletedFrame.load(std::memory_order_acquire) >= frame; });
     }
 
+    bool MetalGPUContext::SupportsGPUTiming() const
+    {
+        // Apple GPUs sample timestamps only at the boundaries of passes and encoders
+        return !mHeadless && mDevice->supportsCounterSampling(MTL::CounterSamplingPointAtStageBoundary);
+    }
+
     void MetalGPUContext::WaitIdle()
     {
         if (mLastCommandBuffer != nullptr)

@@ -185,4 +185,10 @@ namespace DH
     {
         return (size_t)GetDimensions().x * GetDimensions().y * FormatByteSize(TextureStorageFormat(GetFormat()));
     }
+
+    size_t Texture3D::GetReadSize() const
+    {
+        return (size_t)GetDimensions().x * GetDimensions().y * GetDimensions().z *
+               FormatByteSize(TextureStorageFormat(GetFormat()));
+    }
 }

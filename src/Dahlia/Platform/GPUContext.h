@@ -2,8 +2,11 @@
 
 #include <cstdint>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "Dahlia/Dahlia-API.h"
 
@@ -12,6 +15,15 @@ namespace DH
     class CommandList;
 
     enum class GraphicsAPI { OpenGL = 0, Vulkan = 1, Metal = 2 };
+
+    // How long the GPU spent on a frame, and on each of its timer regions (CommandList::BeginTimer,
+    // in the order they began), in milliseconds
+    struct DH_API GPUTimings
+    {
+        uint64_t frame = 0;          // Counts the frames timed; 0 until the first arrives
+        double frameMilliseconds = 0.0;
+        std::vector<std::pair<std::string, double>> regions;
+    };
 
     struct DH_API GPULimits
     {
@@ -121,8 +133,30 @@ namespace DH
 
         virtual void DestroyContext() = 0;
 
+        // GPU timing (Metal, Vulkan, and OpenGL 3.3+): off until enabled, as it costs a little.
+        // While on, each frame drawn through a Display is timed, as are the timer regions recorded
+        // in it, and the latest results arrive a few frames later.
+        [[nodiscard]] virtual bool SupportsGPUTiming() const { return false; }
+        void SetGPUTimingEnabled(bool enabled) { mGPUTimingEnabled = enabled && SupportsGPUTiming(); }
+        [[nodiscard]] bool IsGPUTimingEnabled() const { return mGPUTimingEnabled; }
+        [[nodiscard]] GPUTimings GetGPUTimings() const
+        {
+            std::lock_guard<std::mutex> lock(mGPUTimingsMutex);
+            return mGPUTimings;
+        }
+        // For the backends: a frame's results (from any thread)
+        void PublishGPUTimings(GPUTimings timings)
+        {
+            std::lock_guard<std::mutex> lock(mGPUTimingsMutex);
+            timings.frame = mGPUTimings.frame + 1;
+            mGPUTimings = std::move(timings);
+        }
+
       protected:
         bool mHeadless = false;
+        bool mGPUTimingEnabled = false;
+        mutable std::mutex mGPUTimingsMutex;
+        GPUTimings mGPUTimings;
 
       private:
         static GPUContext* sCurrentContext;

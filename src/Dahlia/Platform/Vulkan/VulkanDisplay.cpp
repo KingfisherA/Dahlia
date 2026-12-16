@@ -98,6 +98,15 @@ namespace DH
         mRenderFinished.clear();
     }
 
+    void VulkanDisplay::SetVSync(const bool enabled)
+    {
+        if (enabled == mVSync)
+            return;
+        mVSync = enabled;
+        mSwapChain->SetVSync(enabled);
+        RecreateSwapChain();
+    }
+
     void VulkanDisplay::RecreateSwapChain()
     {
         const Dimension2D size = GetFramebufferSize();
@@ -151,6 +160,7 @@ namespace DH
         DH_VK_CHECK(vkBeginCommandBuffer(cmd, &beginInfo), "vkBeginCommandBuffer");
 
         mCommandList->Begin(cmd);
+        mCommandList->BeginTiming(mFrame);
         mFrameActive = true;
         return mCommandList.get();
     }
@@ -163,6 +173,8 @@ namespace DH
 
         auto* ctx = GPUContext::Get<VulkanGPUContext>();
         VkCommandBuffer cmd = mCommandBuffers[mFrame];
+        mCommandList->End();
+        mCommandList->EndTiming();
 
         VkImageLayout& layout = mSwapChain->ImageLayout(mImageIndex);
         VK::TransitionImage(cmd,

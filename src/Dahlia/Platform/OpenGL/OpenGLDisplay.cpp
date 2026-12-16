@@ -42,17 +42,26 @@ namespace DH
 
     OpenGLDisplay::~OpenGLDisplay() = default;
 
+    void OpenGLDisplay::SetVSync(const bool enabled)
+    {
+        mVSync = enabled;
+        glfwMakeContextCurrent(mWindow);
+        glfwSwapInterval(enabled ? 1 : 0);
+    }
+
     CommandList* OpenGLDisplay::BeginFrame()
     {
         const Dimension2D size = GetFramebufferSize();
         if (size.x == 0 || size.y == 0)
             return nullptr; // Minimised
 
+        mCommandList->BeginTiming();
         return mCommandList.get();
     }
 
     void OpenGLDisplay::EndFrame()
     {
+        mCommandList->EndTiming();
         glfwSwapBuffers(mWindow);
     }
 

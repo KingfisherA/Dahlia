@@ -82,6 +82,7 @@ namespace DH
         ~MetalTexture3D() override = default;
 
         void UpdateData(Dimension3D offset, Dimension3D size, const byte* data) override;
+        void ReadData(byte* dst) override;
 
         [[nodiscard]] const Dimension3D& GetDimensions() const override { return mDimensions; }
         [[nodiscard]] Format GetFormat() const override { return mFormat; }

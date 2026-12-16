@@ -30,6 +30,8 @@ namespace DH
         [[nodiscard]] RenderTargetLayout GetRenderTargetLayout() const override;
 
         [[nodiscard]] VulkanSwapChain& GetSwapChain() const { return *mSwapChain; }
+
+        void SetVSync(bool enabled) override;
         [[nodiscard]] uint32_t GetCurrentImageIndex() const { return mImageIndex; }
 
       private:

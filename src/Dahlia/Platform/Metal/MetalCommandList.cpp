@@ -1,8 +1,13 @@
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
+#include <Foundation/Foundation.hpp>
 #include <Metal/Metal.hpp>
 
 #include "Dahlia/Graphics/BindGroup.h"
@@ -11,6 +16,7 @@
 #include "Dahlia/Platform/Metal/MetalCommandList.h"
 #include "Dahlia/Platform/Metal/MetalCommon.h"
 #include "Dahlia/Platform/Metal/MetalComputePipeline.h"
+#include "Dahlia/Platform/Metal/MetalContext.h"
 #include "Dahlia/Platform/Metal/MetalFramebuffer.h"
 #include "Dahlia/Platform/Metal/MetalGraphicsPipeline.h"
 #include "Dahlia/Platform/Metal/MetalShaderModule.h"
@@ -31,6 +37,7 @@ namespace DH
         mComputeBindGroups.fill(nullptr);
         mComputeBindGroupsDirty = false;
         mComputePushConstantsDirty = false;
+        BeginTiming();
     }
 
     void MetalCommandList::Finish()
@@ -38,6 +45,153 @@ namespace DH
         if (mEncoder != nullptr)
             throw std::logic_error("Command list finished inside a render pass (missing EndRenderPass)");
         EndComputeEncoder();
+        FinishTiming();
+    }
+
+    MetalCommandList::~MetalCommandList()
+    {
+        for (TimerSlot& slot : mTimerSlots)
+        {
+            // A frame still being resolved into it (on a Metal thread) gets a moment to finish
+            for (int i = 0; i < 1000 && slot.busy.load(std::memory_order_acquire); i++)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            if (slot.buffer != nullptr)
+                slot.buffer->release();
+        }
+    }
+
+    void MetalCommandList::BeginTiming()
+    {
+        mTiming = false;
+        mOpenTimer = -1;
+        mTimerNames.clear();
+        mEncoderTimers.clear();
+        auto* ctx = GPUContext::Get<MetalGPUContext>();
+        // Only frames drawn to a display, while their slot is free
+        if (mBackBuffer == nullptr || !ctx->IsGPUTimingEnabled())
+            return;
+        TimerSlot& slot = mTimerSlots[mTimerSlot];
+        if (slot.busy.load(std::memory_order_acquire))
+            return;
+        MTL::Device* device = ctx->GetMetalDevice();
+        if (slot.buffer == nullptr)
+        {
+            MTL::CounterSet* timestamps = nullptr;
+            NS::Array* sets = device->counterSets();
+            for (NS::UInteger i = 0; sets != nullptr && i < sets->count(); i++)
+            {
+                auto* set = sets->object<MTL::CounterSet>(i);
+                if (set->name()->isEqualToString(MTL::CommonCounterSetTimestamp))
+                    timestamps = set;
+            }
+            if (timestamps == nullptr)
+                return;
+            MTL::CounterSampleBufferDescriptor* desc = MTL::CounterSampleBufferDescriptor::alloc()->init();
+            desc->setCounterSet(timestamps);
+            desc->setStorageMode(MTL::StorageModeShared);
+            desc->setSampleCount(2 * MAX_TIMED_ENCODERS);
+            NS::Error* error = nullptr;
+            slot.buffer = device->newCounterSampleBuffer(desc, &error);
+            desc->release();
+            if (slot.buffer == nullptr)
+                return;
+        }
+
+        // The GPU's ticks in nanoseconds: from how far its timestamp and the CPU's (in nanoseconds)
+        // have moved since the first timed frame
+        MTL::Timestamp cpu = 0, gpu = 0;
+        device->sampleTimestamps(&cpu, &gpu);
+        if (mCalibrationCpu == 0)
+        {
+            mCalibrationCpu = cpu;
+            mCalibrationGpu = gpu;
+        }
+        else if (gpu > mCalibrationGpu && cpu > mCalibrationCpu + 100000000)
+            mNanosecondsPerTick = (double)(cpu - mCalibrationCpu) / (double)(gpu - mCalibrationGpu);
+        mTiming = true;
+    }
+
+    bool MetalCommandList::NextTimedEncoder(uint32_t& start, uint32_t& end)
+    {
+        if (!mTiming || mOpenTimer < 0 || mEncoderTimers.size() >= MAX_TIMED_ENCODERS)
+            return false;
+        start = 2 * (uint32_t)mEncoderTimers.size();
+        end = start + 1;
+        mEncoderTimers.push_back(mOpenTimer);
+        return true;
+    }
+
+    void MetalCommandList::BeginTimer(const char* name)
+    {
+        AssertOutsidePass("BeginTimer");
+        if (!mTiming)
+            return;
+        if (mOpenTimer >= 0)
+            throw std::logic_error("BeginTimer called inside another timer region");
+        // Its dispatches get their own encoder
+        EndComputeEncoder();
+        mOpenTimer = (int)mTimerNames.size();
+        mTimerNames.emplace_back(name != nullptr ? name : "");
+    }
+
+    void MetalCommandList::EndTimer()
+    {
+        AssertOutsidePass("EndTimer");
+        if (!mTiming || mOpenTimer < 0)
+            return;
+        EndComputeEncoder();
+        mOpenTimer = -1;
+    }
+
+    void MetalCommandList::FinishTiming()
+    {
+        if (!mTiming)
+            return;
+        mTiming = false;
+        TimerSlot* slot = &mTimerSlots[mTimerSlot];
+        mTimerSlot = (mTimerSlot + 1) % TIMER_SLOTS;
+        slot->busy.store(true, std::memory_order_release);
+        auto* ctx = GPUContext::Get<MetalGPUContext>();
+        mCommandBuffer->addCompletedHandler(
+          [slot, ctx, names = mTimerNames, encoders = mEncoderTimers, nanoseconds = mNanosecondsPerTick](
+            MTL::CommandBuffer* commandBuffer)
+          {
+              NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
+              GPUTimings timings;
+              timings.frameMilliseconds = (commandBuffer->GPUEndTime() - commandBuffer->GPUStartTime()) * 1000.0;
+
+              // Each encoder's time, less any overlap with those before it: Apple GPUs start a pass's
+              // vertex work while earlier passes are still shading, so its own start would count the
+              // wait. Each region adds up its encoders'.
+              std::vector<double> ticks(names.size(), 0.0);
+              std::vector<bool> timed(names.size(), false);
+              if (!encoders.empty())
+              {
+                  NS::Data* data = slot->buffer->resolveCounterRange(NS::Range::Make(0, 2 * encoders.size()));
+                  if (data != nullptr)
+                  {
+                      const auto* samples = static_cast<const MTL::CounterResultTimestamp*>(data->mutableBytes());
+                      const size_t count = data->length() / sizeof(MTL::CounterResultTimestamp);
+                      uint64_t finished = 0;
+                      for (size_t i = 0; i < encoders.size() && 2 * i + 1 < count; i++)
+                      {
+                          const uint64_t start = samples[2 * i].timestamp, end = samples[2 * i + 1].timestamp;
+                          if (start == MTL::CounterErrorValue || end == MTL::CounterErrorValue || start == 0 || end < start)
+                              continue;
+                          const uint64_t from = std::max(start, finished);
+                          if (end > from)
+                              ticks[(size_t)encoders[i]] += (double)(end - from);
+                          timed[(size_t)encoders[i]] = true;
+                          finished = std::max(finished, end);
+                      }
+                  }
+              }
+              for (size_t i = 0; i < names.size(); i++)
+                  timings.regions.emplace_back(names[i], timed[i] ? ticks[i] * nanoseconds / 1e6 : std::nan(""));
+              ctx->PublishGPUTimings(std::move(timings));
+              slot->busy.store(false, std::memory_order_release);
+              pool->release();
+          });
     }
 
     void MetalCommandList::EndComputeEncoder()
@@ -146,6 +300,16 @@ namespace DH
             setDepth(mBackDepth, false, 0, false);
         }
 
+        uint32_t startSample = 0, endSample = 0;
+        if (NextTimedEncoder(startSample, endSample))
+        {
+            MTL::RenderPassSampleBufferAttachmentDescriptor* sampling = mPassDesc->sampleBufferAttachments()->object(0);
+            sampling->setSampleBuffer(mTimerSlots[mTimerSlot].buffer);
+            sampling->setStartOfVertexSampleIndex(startSample);
+            sampling->setEndOfVertexSampleIndex(MTL::CounterDontSample);
+            sampling->setStartOfFragmentSampleIndex(MTL::CounterDontSample);
+            sampling->setEndOfFragmentSampleIndex(endSample);
+        }
         mEncoder = mCommandBuffer->renderCommandEncoder(mPassDesc);
         mPipeline = nullptr;
         mIndexBuffer = nullptr;
@@ -438,7 +602,18 @@ namespace DH
 
         if (mComputeEncoder == nullptr)
         {
-            mComputeEncoder = mCommandBuffer->computeCommandEncoder();
+            uint32_t startSample = 0, endSample = 0;
+            if (NextTimedEncoder(startSample, endSample))
+            {
+                MTL::ComputePassDescriptor* pass = MTL::ComputePassDescriptor::computePassDescriptor();
+                MTL::ComputePassSampleBufferAttachmentDescriptor* sampling = pass->sampleBufferAttachments()->object(0);
+                sampling->setSampleBuffer(mTimerSlots[mTimerSlot].buffer);
+                sampling->setStartOfEncoderSampleIndex(startSample);
+                sampling->setEndOfEncoderSampleIndex(endSample);
+                mComputeEncoder = mCommandBuffer->computeCommandEncoder(pass);
+            }
+            else
+                mComputeEncoder = mCommandBuffer->computeCommandEncoder();
             mComputePipelineDirty = true;
             mComputeBindGroupsDirty = true;
             mComputePushConstantsDirty = true;

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "Dahlia/Dahlia-API.h"
@@ -22,6 +23,12 @@ namespace DH
     {
       public:
         explicit OpenGLCommandList(const Display& display);
+        ~OpenGLCommandList() override;
+
+        // GPU timing, by the display: when a frame starts (publishing an earlier frame's results
+        // once they are ready) and before its buffers are swapped
+        void BeginTiming();
+        void EndTiming();
 
         void BeginRenderPass(const RenderPassDesc& desc) override;
         void EndRenderPass() override;
@@ -49,10 +56,29 @@ namespace DH
         // OpenGL 4.1 has no compute: throws
         void Dispatch(uint32_t groupsX, uint32_t groupsY = 1, uint32_t groupsZ = 1) override;
 
+        void BeginTimer(const char* name) override;
+        void EndTimer() override;
+
         using CommandList::PushConstants;
 
       private:
         static constexpr uint32_t MAX_VERTEX_BINDINGS = 16;
+
+        // GPU timing: a ring of frames of timestamp queries (GL_TIMESTAMP), read once the last
+        // is available. Queries 0 and 1 time the frame, then a pair for each region.
+        static constexpr uint32_t MAX_TIMERS = 64;
+        static constexpr uint32_t TIMER_QUERIES = 2 + 2 * MAX_TIMERS;
+        struct TimerFrame
+        {
+            std::array<GLuint, TIMER_QUERIES> queries{};
+            std::vector<std::string> names;
+            uint32_t used = 0;
+            bool pending = false;
+        };
+        std::array<TimerFrame, 4> mTimerFrames;
+        uint32_t mTimerFrame = 0;
+        TimerFrame* mTiming = nullptr;
+        int mOpenQuery = -1;
 
         struct VertexBufferBinding
         {

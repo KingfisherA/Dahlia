@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
+#include <string>
 #include <vector>
 
 #include <vulkan/vulkan.h>
@@ -31,12 +33,18 @@ namespace DH
       public:
         // `display` is null for command lists without a back buffer (GPUContext::SubmitCompute)
         explicit VulkanCommandList(VulkanDisplay* display);
+        ~VulkanCommandList() override;
 
         // Called by the display when a frame starts
         void Begin(VkCommandBuffer cmd);
         // Called before the command buffer is ended. Throws if a render pass is still open.
         void End();
         [[nodiscard]] VkCommandBuffer GetCommandBuffer() const { return mCmd; }
+        // GPU timing, by the display: after Begin, with the frame in flight's index once its fence
+        // has been waited on (publishing that frame's last results), and before the command buffer
+        // is ended
+        void BeginTiming(uint32_t frame);
+        void EndTiming();
 
         void BeginRenderPass(const RenderPassDesc& desc) override;
         void EndRenderPass() override;
@@ -61,6 +69,9 @@ namespace DH
                          int32_t vertexOffset = 0,
                          uint32_t firstInstance = 0) override;
         void Dispatch(uint32_t groupsX, uint32_t groupsY = 1, uint32_t groupsZ = 1) override;
+
+        void BeginTimer(const char* name) override;
+        void EndTimer() override;
 
         using CommandList::PushConstants;
 
@@ -107,5 +118,20 @@ namespace DH
 
         const VulkanComputePipeline* mComputePipeline = nullptr;
         BoundState mCompute;
+
+        // GPU timing: a timestamp query pool per frame in flight. Queries 0 and 1 time the frame,
+        // then a pair for each region.
+        static constexpr uint32_t MAX_TIMERS = 64;
+        static constexpr uint32_t TIMER_QUERIES = 2 + 2 * MAX_TIMERS;
+        struct TimerFrame
+        {
+            VkQueryPool pool = VK_NULL_HANDLE;
+            std::vector<std::string> names;
+            uint32_t queries = 0;
+            bool pending = false; // Recorded, and not yet read back
+        };
+        std::array<TimerFrame, 4> mTimerFrames;
+        TimerFrame* mTiming = nullptr; // The frame being timed, if it is
+        int mOpenQuery = -1;
     };
 }

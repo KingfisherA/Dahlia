@@ -216,6 +216,19 @@ namespace DH
         glBindTexture(GL_TEXTURE_3D, 0);
     }
 
+    void OpenGLTexture3D::ReadData(byte* dst)
+    {
+        // In memory order, as glTexSubImage3D takes it: no flip, unlike a 2D render target's
+        // ReadData (which reads rows as rendered)
+        const GL::TextureFormat glFormat = GL::ToTextureFormat(TextureStorageFormat(mFormat));
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_3D, mTexID);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glGetTexImage(GL_TEXTURE_3D, 0, glFormat.pixelFormat, glFormat.pixelType, dst);
+        glBindTexture(GL_TEXTURE_3D, 0);
+    }
+
     void* OpenGLTexture3D::GetNativeHandle() const
     {
         return GL::NameToHandle(mTexID);

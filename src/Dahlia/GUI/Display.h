@@ -61,6 +61,14 @@ namespace DH {
         [[nodiscard]] virtual Dimension2D GetMaxWindowedFramebufferSize() const = 0;
         // Resizes the window (when windowed) so its back buffer is this many pixels
         virtual void SetFramebufferSize(Dimension2D pixels) = 0;
+        // The refresh rate (Hz) of the monitor the window is (mostly) on: on macOS its highest
+        // (120 on a ProMotion display). 60 if it is unknown.
+        [[nodiscard]] virtual double GetRefreshRate() const = 0;
+
+        // Whether presenting waits for the display's refresh (on by default). Off, frames are shown
+        // as soon as they are drawn: Vulkan uses MAILBOX (no tearing) when the system offers it.
+        virtual void SetVSync(bool enabled) = 0;
+        [[nodiscard]] virtual bool GetVSync() const = 0;
 
         virtual void Show() const = 0;
         virtual void Hide() const = 0;

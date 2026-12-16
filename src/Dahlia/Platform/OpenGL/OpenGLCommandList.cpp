@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstring>
 #include <stdexcept>
 #include <string>
@@ -27,6 +28,92 @@ namespace DH
     OpenGLCommandList::OpenGLCommandList(const Display& display)
       : mDisplay(display)
     {
+    }
+
+    OpenGLCommandList::~OpenGLCommandList()
+    {
+        for (TimerFrame& frame : mTimerFrames)
+            if (frame.queries[0] != 0)
+                glDeleteQueries((GLsizei)TIMER_QUERIES, frame.queries.data());
+    }
+
+    void OpenGLCommandList::BeginTiming()
+    {
+        mTiming = nullptr;
+        mOpenQuery = -1;
+        auto* ctx = GPUContext::Get<OpenGLContext>();
+        TimerFrame& frame = mTimerFrames[mTimerFrame];
+        if (frame.pending)
+        {
+            // Still in flight: this frame isn't timed
+            GLint available = 0;
+            glGetQueryObjectiv(frame.queries[1], GL_QUERY_RESULT_AVAILABLE, &available);
+            if (!available)
+                return;
+            frame.pending = false;
+            std::vector<GLuint64> values(frame.used, 0);
+            for (uint32_t i = 0; i < frame.used; i++)
+                glGetQueryObjectui64v(frame.queries[i], GL_QUERY_RESULT, &values[i]);
+            if (values[0] == 0 && values[1] == 0)
+            {
+                ctx->SetTimestampsBroken();
+                return;
+            }
+            auto Milliseconds = [&](uint32_t start)
+            {
+                return values[start + 1] >= values[start] ? (double)(values[start + 1] - values[start]) / 1e6 : std::nan("");
+            };
+            GPUTimings timings;
+            timings.frameMilliseconds = Milliseconds(0);
+            for (size_t i = 0; i < frame.names.size(); i++)
+                timings.regions.emplace_back(frame.names[i], Milliseconds(2 + 2 * (uint32_t)i));
+            ctx->PublishGPUTimings(std::move(timings));
+        }
+        if (!ctx->IsGPUTimingEnabled())
+            return;
+        if (frame.queries[0] == 0)
+            glGenQueries((GLsizei)TIMER_QUERIES, frame.queries.data());
+        glQueryCounter(frame.queries[0], GL_TIMESTAMP);
+        frame.names.clear();
+        frame.used = 2;
+        mTiming = &frame;
+    }
+
+    void OpenGLCommandList::EndTiming()
+    {
+        if (mTiming == nullptr)
+            return;
+        EndTimer();
+        glQueryCounter(mTiming->queries[1], GL_TIMESTAMP);
+        mTiming->pending = true;
+        mTiming = nullptr;
+        mTimerFrame = (mTimerFrame + 1) % (uint32_t)mTimerFrames.size();
+    }
+
+    void OpenGLCommandList::BeginTimer(const char* name)
+    {
+        if (mInPass)
+            throw std::logic_error("BeginTimer must be called outside a render pass");
+        if (mTiming == nullptr)
+            return;
+        if (mOpenQuery >= 0)
+            throw std::logic_error("BeginTimer called inside another timer region");
+        if (mTiming->used + 2 > TIMER_QUERIES)
+            return;
+        mOpenQuery = (int)mTiming->used;
+        mTiming->used += 2;
+        mTiming->names.emplace_back(name != nullptr ? name : "");
+        glQueryCounter(mTiming->queries[(size_t)mOpenQuery], GL_TIMESTAMP);
+    }
+
+    void OpenGLCommandList::EndTimer()
+    {
+        if (mInPass)
+            throw std::logic_error("EndTimer must be called outside a render pass");
+        if (mTiming == nullptr || mOpenQuery < 0)
+            return;
+        glQueryCounter(mTiming->queries[(size_t)mOpenQuery + 1], GL_TIMESTAMP);
+        mOpenQuery = -1;
     }
 
     void OpenGLCommandList::AssertInPass(const char* command) const

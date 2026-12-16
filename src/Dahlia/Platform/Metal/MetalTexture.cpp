@@ -234,6 +234,33 @@ namespace DH
           bytesPerRow * size.y);
     }
 
+    void MetalTexture3D::ReadData(byte* dst)
+    {
+        auto* ctx = GPUContext::Get<MetalGPUContext>();
+        ctx->WaitIdle();
+
+        // Copied through a buffer, as for 2D textures (render targets may be private to the GPU)
+        const size_t bytesPerRow = mDimensions.x * FormatByteSize(TextureStorageFormat(mFormat));
+        const size_t bytesPerImage = bytesPerRow * mDimensions.y;
+        const size_t size = bytesPerImage * mDimensions.z;
+        MTL::Buffer* buffer = ctx->GetMetalDevice()->newBuffer(size, MTL::ResourceStorageModeShared);
+        ctx->SubmitBlit(
+          [&](MTL::BlitCommandEncoder* blit)
+          {
+              blit->copyFromTexture(mTexture,
+                                    0,
+                                    0,
+                                    MTL::Origin::Make(0, 0, 0),
+                                    MTL::Size::Make(mDimensions.x, mDimensions.y, mDimensions.z),
+                                    buffer,
+                                    0,
+                                    bytesPerRow,
+                                    bytesPerImage);
+          });
+        std::memcpy(dst, buffer->contents(), size);
+        buffer->release();
+    }
+
     //
     MetalSampler::MetalSampler(const SamplerDesc& desc)
       : mDesc(desc)

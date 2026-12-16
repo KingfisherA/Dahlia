@@ -143,6 +143,13 @@ namespace DH
         // Upload a sub-volume. `data` is tightly packed in the texture's format, x fastest.
         virtual void UpdateData(Dimension3D offset, Dimension3D size, const byte* data) = 0;
 
+        // Copy the whole volume into `dst` (GetReadSize() bytes), in the order UpdateData takes it
+        // (tightly packed, x fastest, then y, then z), in the texture's storage format, so the two
+        // round-trip on every backend. Blocks: waits for the GPU to finish all submitted work first,
+        // so use it for readback (e.g. to cache what was rendered into it), not every frame.
+        virtual void ReadData(byte* dst) = 0;
+        [[nodiscard]] size_t GetReadSize() const;
+
         [[nodiscard]] virtual const Dimension3D& GetDimensions() const = 0;
 
         [[nodiscard]] TextureType GetType() const final { return TextureType::Texture3D; }

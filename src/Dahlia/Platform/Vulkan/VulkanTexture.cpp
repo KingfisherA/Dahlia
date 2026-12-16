@@ -435,7 +435,8 @@ namespace DH
         info.type = VK_IMAGE_TYPE_3D;
         info.viewType = VK_IMAGE_VIEW_TYPE_3D;
         info.extent = { (uint32_t)dimensions.x, (uint32_t)dimensions.y, (uint32_t)dimensions.z };
-        info.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        // TRANSFER_SRC for ReadData
+        info.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
         info.usage |= StorageUsageFlags(usage, ctx->ToTextureFormat(format));
         if (usage & TextureUsage::RenderTarget)
         {
@@ -462,6 +463,14 @@ namespace DH
                      { (int32_t)offset.x, (int32_t)offset.y, (int32_t)offset.z },
                      { (uint32_t)size.x, (uint32_t)size.y, (uint32_t)size.z },
                      data);
+    }
+
+    void VulkanTexture3D::ReadData(byte* dst)
+    {
+        DownloadRegion(mFormat,
+                       { 0, 0, 0 },
+                       { (uint32_t)mDimensions.x, (uint32_t)mDimensions.y, (uint32_t)mDimensions.z },
+                       dst);
     }
 
     //

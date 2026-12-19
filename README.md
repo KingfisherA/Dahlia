@@ -349,6 +349,26 @@ build-x64-release -DCMAKE_BUILD_TYPE=Release`) makes `_amd64.deb` packages, even
 The library dependencies are worked out by `dpkg-shlibdeps`. Set `DH_PACKAGE_MAINTAINER` to fill in
 the packages' maintainer field.
 
+### AppImages and Flatpaks of applications (Linux)
+
+Dahlia has no AppImage or Flatpak of its own: applications bundle it. `packaging/` has what their
+packaging scripts (SCESS's and Space Visualiser's `Scripts/Package_AppImage.sh` and
+`Scripts/Build_Flatpak.sh`) share. They expect the repositories side by side (`../Dahlia`).
+
+| File                                       | Use                                                       |
+|--------------------------------------------|-----------------------------------------------------------|
+| `packaging/flatpak/dahlia.yml`             | flatpak-builder module: Dahlia (Release, no DahliaInfo) with GLFW 3.4 (Wayland and X11), glm and Boost.Filesystem (`deps/`). FreeType, Vulkan and glslc come from the freedesktop runtime and SDK; Clang from the `llvm21` SDK extension |
+| `packaging/Containerfile`                  | Ubuntu 24.04 build image for AppImages (glibc 2.39), with the amd64 multiarch libraries on ARM64 for `--arch x64` |
+| `packaging/appimage/container.sh`          | Runs a command in that image (podman or docker), building it the first time |
+| `packaging/appimage/build-dahlia.sh`       | Builds and installs Dahlia into a staging prefix for the application's build |
+| `packaging/appimage/install-dahlia-runtime.sh` | Installs only `libDahlia.so.0.1` (the Runtime component) into an AppDir |
+| `packaging/appimage/prepare-appdir.sh`    | Renames the AppDir's desktop file and icon to the application ID (matching its AppStream metadata) and puts the PNG icon at the top level |
+| `packaging/appimage/fetch-tools.sh`        | Downloads linuxdeploy and its AppImage and GTK plugins for an architecture |
+
+The x64 packages keep the `-march=x86-64-v3` (AVX2) baseline, so they don't run on CPUs older than
+Haswell or Zen. flatpak-builder doesn't cross-compile: on an ARM64 machine an x64 Flatpak is built
+entirely under qemu, which is slow.
+
 ### Options
 
 | Option              | Default                         | Description                         |
@@ -439,5 +459,6 @@ Scripts/                Configure and helper scripts (Install-VulkanSDK.ps1, Ins
 cmake.ps1               Windows CMake wrapper (VS environment, vcpkg, Vulkan SDK)
 cmake.sh                macOS and Linux CMake wrapper (clang; --arch x64 on Linux)
 cmake/toolchains/       Linux x64 (AVX2) clang toolchain
+packaging/              Shared Flatpak module and AppImage scripts for applications that bundle Dahlia
 vcpkg.json              Windows dependencies (vcpkg manifest)
 ```

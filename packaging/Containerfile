@@ -1,0 +1,55 @@
+# Build image for the AppImages of Dahlia applications (SCESS, Space Visualiser). Ubuntu 24.04, so
+# the AppImages need glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40 and later), rather than
+# the 26.04 the development machines run.
+#
+#   packaging/appimage/container.sh <command>     # builds this image when needed, then runs <command>
+#
+# On an ARM64 machine the image also has the amd64 libraries (multiarch), for the x64 builds that
+# cmake.sh --arch x64 cross-compiles, and the x64 linuxdeploy runs under qemu (the host's
+# qemu-user-binfmt registration, which also works inside containers).
+FROM docker.io/library/ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# The build tools and the libraries Dahlia, SCESS and Space Visualiser use (the same as SCESS's
+# Scripts/Get_Packages.sh). libgmp-dev and libboost-dev are for libint2's generator; file, patchelf,
+# desktop-file-utils and squashfs-tools for linuxdeploy; the GTK packages and dpkg-dev
+# (dpkg-architecture, which it requires on Ubuntu) for linuxdeploy-plugin-gtk.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates wget git file patchelf desktop-file-utils squashfs-tools python3 xz-utils dpkg-dev \
+        cmake ninja-build clang lld llvm pkg-config glslc \
+        libboost-dev libboost-filesystem-dev libfmt-dev libopenblas-dev liblapacke-dev libgmp-dev \
+        libglfw3-dev libglm-dev libfreetype-dev libgtk-3-dev librsvg2-common \
+        libvulkan-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# amd64 multiarch on an ARM64 machine. The arm64 packages come from ports.ubuntu.com and the amd64
+# ones from archive.ubuntu.com, so each sources entry is limited to its architecture.
+RUN if [ "$(dpkg --print-architecture)" = arm64 ]; then \
+        sed -i '/^Types:/a Architectures: arm64' /etc/apt/sources.list.d/ubuntu.sources && \
+        printf '%s\n' \
+            'Types: deb' \
+            'URIs: http://archive.ubuntu.com/ubuntu/' \
+            'Suites: noble noble-updates noble-backports' \
+            'Components: main universe restricted multiverse' \
+            'Architectures: amd64' \
+            'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+            '' \
+            'Types: deb' \
+            'URIs: http://security.ubuntu.com/ubuntu/' \
+            'Suites: noble-security' \
+            'Components: main universe restricted multiverse' \
+            'Architectures: amd64' \
+            'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+            > /etc/apt/sources.list.d/ubuntu-amd64.sources && \
+        dpkg --add-architecture amd64 && apt-get update && \
+        apt-get -o Dpkg::Options::=--force-overwrite install -y --no-install-recommends \
+            libc6-dev:amd64 libstdc++-13-dev:amd64 libgcc-13-dev:amd64 \
+            libboost-dev:amd64 libboost-filesystem-dev:amd64 libfmt-dev:amd64 libopenblas-dev:amd64 \
+            liblapacke-dev:amd64 libglfw3-dev:amd64 libfreetype-dev:amd64 libgtk-3-dev:amd64 \
+            libvulkan-dev:amd64 librsvg2-common:amd64 && \
+        rm -rf /var/lib/apt/lists/*; \
+    fi
+
+# linuxdeploy and its plugins are AppImages: run them extracted, as containers have no FUSE
+ENV APPIMAGE_EXTRACT_AND_RUN=1

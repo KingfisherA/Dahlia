@@ -1,0 +1,50 @@
+# flatpak-builder module for the Dahlia graphics engine, with the libraries it needs that the
+# freedesktop runtime (and the GNOME runtime built on it) doesn't have. Applications include it in
+# their manifest's modules, relative to the manifest, as the repositories sit side by side:
+#
+#   modules:
+#     - ../../../Dahlia/packaging/flatpak/dahlia.yml
+#
+# and build with the LLVM SDK extension, as Dahlia is compiled with Clang only:
+#
+#   sdk-extensions: [org.freedesktop.Sdk.Extension.llvm21]
+#   build-options:
+#     append-path: /usr/lib/sdk/llvm21/bin
+#     prepend-ld-library-path: /usr/lib/sdk/llvm21/lib
+#
+# Installs libDahlia.so into /app/lib, with the headers, the static DahliaTools and ImGui libraries
+# and the CMake package (find_package(Dahlia CONFIG) with Dahlia's install dir /app) for building
+# the application. The application's cleanup removes those (/include, /lib/cmake, *.a).
+# FreeType, the Vulkan loader and headers, and glslc come from the runtime and SDK.
+name: dahlia
+buildsystem: cmake-ninja
+builddir: true
+config-opts:
+  # flatpak-builder's default build type (RelWithDebInfo) is not one Dahlia accepts
+  - -DCMAKE_BUILD_TYPE=Release
+  # Dahlia uses no C++ modules. Scanning for them, the SDK's CMake would also build the standard
+  # library's module, and fails to find libstdc++'s std.cc for clang
+  - -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+  - -DDH_BUILD_INFO_APP=OFF
+build-options:
+  arch:
+    # The same x64 baseline as the other platforms' builds (cmake/toolchains/linux-x64-clang.cmake)
+    x86_64:
+      cflags: -march=x86-64-v3
+      cxxflags: -march=x86-64-v3
+sources:
+  # The working copy, with its submodules (ImGui, SPIRV-Cross, msdfgen)
+  - type: dir
+    path: ../..
+    skip:
+      - .git
+      - build
+      - build-x64
+      - build-x64-release
+      - install
+      - install-x64
+      - Libraries/vcpkg
+modules:
+  - deps/glfw.yml
+  - deps/glm.yml
+  - deps/boost-filesystem.yml

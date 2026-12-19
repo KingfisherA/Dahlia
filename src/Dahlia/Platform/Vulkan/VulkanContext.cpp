@@ -66,7 +66,11 @@ namespace DH
 
     void VulkanGPUContext::PrepareGLFW()
     {
+        // GLFW 3.4 and later can share the Vulkan loader. Earlier versions, such as Ubuntu 24.04's
+        // 3.3 in the AppImage build container, load libvulkan.so.1 themselves.
+#if GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4)
         glfwInitVulkanLoader(vkGetInstanceProcAddr);
+#endif
     }
 
     VulkanGPUContext::VulkanGPUContext(uint32_t major, uint32_t minor, bool headless)

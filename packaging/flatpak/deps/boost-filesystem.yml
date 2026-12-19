@@ -1,0 +1,15 @@
+# Boost 1.89 headers and the shared Boost.Filesystem library, with Boost's CMake packages
+# (find_package(Boost CONFIG COMPONENTS filesystem)). Built with the SDK's GCC: b2's clang toolset
+# passes --target=arm64-pc-linux on aarch64, with which the SDK's clang finds no C++ standard
+# library, and b2 then quietly builds none of the libraries. Boost.Filesystem uses libstdc++, as
+# clang does here, so Dahlia links to it as usual.
+name: boost
+buildsystem: simple
+build-commands:
+  - ./bootstrap.sh --prefix=${FLATPAK_DEST} --with-libraries=filesystem --with-toolset=gcc
+  - ./b2 -j ${FLATPAK_BUILDER_N_JOBS} install toolset=gcc variant=release link=shared
+    threading=multi runtime-link=shared --prefix=${FLATPAK_DEST}
+sources:
+  - type: archive
+    url: https://archives.boost.io/release/1.89.0/source/boost_1_89_0.tar.bz2
+    sha256: 85a33fa22621b4f314f8e85e1a5e2a9363d22e4f4992925d4bb3bc631b5a0c7a
